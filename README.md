@@ -11,6 +11,39 @@ Blow, suck and shoot leaves onto your tarp before time runs out, and race your n
 
 Your progress and coins are saved in your browser.
 
+## Project structure
+
+The game ships as one self-contained `index.html`, so it also runs straight from disk. That file is **built** from the sources in `src/`. Edit those, not `index.html`.
+
+```
+src/
+  index.html          page layout (menu, HUD, shop, end screen) with @style/@script markers
+  style.css
+  js/                 joined in name order into one module script
+    01-config.js      constants, places and levels, upgrades
+    02-scene.js       park shape, renderer, scene helpers
+    03-park.js        ground, lawn, fountain, beds, water, tarps, trees
+    04-city.js        the city and life around the park
+    05-people.js      groundskeeper, dogs, joggers
+    06-hank.js        Hank, the rival, and his tactics
+    07-critters.js    trash, kids, pigeons, leaf setup
+    08-state-input-audio.js
+    09-ui.js          menu, shop, banners, end screen, progress
+    10-play.js        player, horn, blowing, sucking, leaves, camera
+    11-carts.js       the leaf buggy and the ride-on vacuum
+    12-extras.js      ghosts, animals, football, loose props
+    13-levels-loop.js level variations, weather, night, main loop
+build.js              builds index.html from src/
+```
+
+After changing anything in `src/`, rebuild with Node (no dependencies):
+
+```
+node build.js
+```
+
+The files share one scope, so their order matters: code may only use top-level values from files that come before it.
+
 ## Controls
 
 **Desktop**

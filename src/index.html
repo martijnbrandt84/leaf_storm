@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Leaf Storm</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Luckiest+Guy&display=swap">
+<style>
+<!-- @style -->
+</style>
+</head>
+<body>
+
+<div id="game"></div>
+
+<div class="hud" id="hud" hidden>
+  <div class="chip time" id="timeChip"><span class="val" id="time">1:00</span><span class="left" id="leftN" hidden></span></div>
+  <div class="chip score"><span class="lbl" id="scoreLbl">On the pile</span><span class="sv"><span class="val" id="score">0</span><span class="of" id="goalChip">/<span id="goal">0</span></span></span><span class="cbar"><i id="comboFill"></i></span><span class="vs" id="vsHank" hidden><span class="race"><span class="rbar"><i id="raceMe"></i><i id="raceHank"></i></span><span class="rh">Hank <b id="hankN">0</b></span></span><span class="rstat" id="raceStat"><span id="raceTxt">Beat Hank!</span></span><i id="hankDo" hidden></i></span></div>
+  <div class="tools" id="tools" hidden>
+    <div class="tool" id="suckBtn"><span class="lbl" id="bagLbl">Bag</span><span class="bar"><i id="bagFill"></i></span><span class="key" id="suckKey"></span></div>
+    <div class="tool" id="hornBtn"><span class="lbl">Honk</span><span class="key" id="hornKey">●●●</span></div>
+    <div class="tool" id="cartTool" hidden><span class="lbl">Cart</span><span class="bar"><i id="cartFill"></i></span></div>
+  </div>
+</div>
+
+<button class="btn ride-btn" id="rideBtn" type="button" hidden>Hop in</button>
+<div class="pops" id="pops"></div>
+<div class="banner" id="banner" hidden><span class="arrow" id="bannerArrow">↑</span><span id="bannerText"></span></div>
+<div class="pile-arrow" id="pileArrow" hidden aria-hidden="true">
+  <svg viewBox="0 0 24 24"><path d="M12 3 L20 15 L14.5 15 L14.5 21 L9.5 21 L9.5 15 L4 15 Z" fill="#c8501f"/></svg>
+</div>
+
+<div class="overlay" id="travel" hidden><div class="card travel"><span class="eyebrow">On the way…</span><h2 id="travelTo"></h2></div></div>
+<div class="overlay" id="startScreen">
+  <div class="card start">
+    <div class="col a">
+      <h1 class="logo" aria-label="Leaf Storm"><span class="w"><i style="--r:-6deg;--c:#e0702e">L</i><i style="--r:4deg;--c:#f2c230">e</i><i style="--r:-3deg;--c:#d6402f">a</i><i style="--r:5deg;--c:#e9a23b">f</i></span> <span class="w"><i style="--r:3deg;--c:#7ab648">S</i><i style="--r:-4deg;--c:#e0702e">t</i><i style="--r:5deg;--c:#f2c230">o</i><i style="--r:-3deg;--c:#d6402f">r</i><i style="--r:4deg;--c:#7ab648">m</i></span></h1>
+      <span class="newloc" id="newLoc" hidden></span>
+      <p id="intro"></p>
+      <div class="lvlinfo" id="lvlInfo"></div>
+      <div class="startrow"><button class="btn" id="startBtn" type="button">Start</button><button class="btn ghost shop" id="shopBtn" type="button" hidden><span class="coin"></span><span id="coinN">0</span></button></div>
+      <details class="help"><summary>Controls</summary><div class="keys" id="keysDesktop"><b>WASD</b>: walk · <b>hold left mouse</b>: blow · <b>quick click</b>: honk<br><b>hold E</b>: suck · <b>right mouse, let go</b>: shoot</div><div class="keys" id="keysTouch" hidden><b>left thumb</b>: walk · <b>hold right thumb</b>: blow · <b>quick tap</b>: honk<br><b>hold suck</b>: suck · <b>drag from suck, let go</b>: shoot</div></details>
+    </div>
+    <div class="col b">
+      <div class="map" id="map"><div class="mapin" id="mapIn" role="list" aria-label="Places"></div></div>
+      <div class="lvls pick" id="levels" aria-label="Challenges"></div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="shopScreen" hidden>
+  <div class="card shopcard">
+    <div class="shophead"><h2>Upgrades</h2><span class="coins"><span class="coin"></span><span id="shopCoins">0</span></span><button class="btn ghost" id="shopBack" type="button">Back</button></div>
+    <div class="ups" id="ups"></div>
+  </div>
+</div>
+
+<div class="overlay" id="endScreen" hidden>
+  <div class="card">
+    <span class="eyebrow" id="endLevel">Level 1</span>
+    <div class="endtitle" id="endTitle">Done!</div>
+    <div class="stars" id="endStars" aria-label="stars"></div>
+    <div class="big-score" id="finalScore">0</div>
+    <span class="record" id="endRecord" hidden>New record!</span>
+    <span class="coins" id="endCoins" hidden></span>
+    <div class="row"><span><span id="finalTargetL">Goal</span> <b id="finalTarget">0</b></span><span>Best <b id="finalBest">0</b></span><span>Chased off <b id="finalDogs">0</b></span></div>
+    <div class="endch" id="endChal"></div>
+    <button class="btn" id="nextBtn" type="button">Next</button>
+    <div class="btnrow"><button class="btn ghost" id="againBtn" type="button">Retry</button><button class="btn ghost" id="menuBtn" type="button">Menu</button></div>
+    <button class="notebtn" id="noteBtn" type="button" hidden>✎ Add a note about this round</button>
+    <form class="noteform" id="noteForm" hidden><input id="noteIn" maxlength="300" placeholder="Too easy? Boring? Unfair?" autocomplete="off"><button class="btn ghost" type="submit">Save</button></form>
+  </div>
+</div>
+
+<div class="stick-zone left" id="zoneL" hidden></div>
+<div class="stick-zone right" id="zoneR" hidden></div>
+<div class="stick-hint s" id="hintS" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9M8 8.5l4 4 4-4M5 14v3a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-3" fill="none" stroke="#fff6e6" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="cap">Suck</span></div>
+<div class="stick-base" id="baseL" hidden><div class="stick-knob" id="knobL"></div></div>
+<div class="stick-base" id="baseR" hidden><div class="stick-knob" id="knobR"></div></div>
+<div class="stick-base suck" id="baseS" hidden><div class="stick-knob" id="knobS"></div></div>
+<div class="stick-hint l" id="hintL" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l3 4h-2v5h5V9l4 3-4 3v-2h-5v5h2l-3 4-3-4h2v-5H6v2l-4-3 4-3v2h5V6H9z" fill="#fff6e6"/></svg><span class="cap">Walk</span></div>
+<div class="stick-hint r" id="hintR" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 1-7.4 5" fill="none" stroke="#3a2a10" stroke-width="2.4" stroke-linecap="round"/><path d="M12 8a4 4 0 1 1-3.6 2.3" fill="none" stroke="#3a2a10" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6" fill="#3a2a10"/></svg><span class="cap" id="hintRt">Blow</span></div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+</script>
+<script type="module">
+<!-- @script -->
+</script>
+</body>
+</html>
