@@ -213,7 +213,7 @@ const goalOf = (L = LV) => starGoals(L)[L.rival ? 1 : 0];
 const starGoals = (L = LV) => { const a = leavesOf(L) * easeOf(L); return [vsHank(L) ? 0 : r10(a * 0.4), r10(a * 0.6), r10(a * 0.85)]; };   // without Hank: points (only the first level)
 const MARGIN = [1, 1.25, 1.5];   // against Hank: ★ beat him, ★★ by 25%, ★★★ by 50%
 function starsOf(sc, rv, L = LV) { if (vsHank(L)) { rv = Math.max(1, rv); return sc <= rv ? 0 : sc >= rv * MARGIN[2] ? 3 : sc >= rv * MARGIN[1] ? 2 : 1; } const sg = starGoals(L); return sc >= sg[2] ? 3 : sc >= sg[1] ? 2 : sc >= sg[0] ? 1 : 0; }
-const goalLine = L => { const sg = starGoals(L); return vsHank(L) ? `Win: beat Hank · ★★ beat him by 25% · ★★★ by 50%` : `Goal ${fmt(sg[0])} · ★★ ${fmt(sg[1])} · ★★★ ${fmt(sg[2])}`; };
+const goalLine = L => { const sg = starGoals(L); return vsHank(L) ? `<span class="need"><em>★</em>beat Hank</span><span class="need"><em>★★</em>+25%</span><span class="need"><em>★★★</em>+50%</span>` : `Goal ${fmt(sg[0])} · ★★ ${fmt(sg[1])} · ★★★ ${fmt(sg[2])}`; };
 const fmt = v => String(v);
 
 function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }

@@ -133,9 +133,9 @@ function updateRival(dt) {
     if (G.stolen > RV.stolenSeen) { RV.stolenSeen = G.stolen; RV.lastStolenT = G.t; }
     // you are stealing from his tarp: he drops what he is doing and comes to blow you off it
     if (G.t - RV.lastStolenT < 0.5 && RV.state !== 'defend') { RV.state = 'defend'; RV.t = 8; RV.blowing = false; if (!RV.said.defend) { RV.said.defend = 1; showBanner('Hank: "Hey! Get off my tarp!"', null, 2); } }
-    const sly = duelK() === 'raider' || duelK() === 'night', bold = sly || RV.plan === 'allout' || RV.plan === 'raider';
+    const bold = RV.plan === 'allout' || RV.plan === 'raider';
     if (RV.state === 'seek' && locOf(levelIdx) >= 1 && (bold ? gap > 0 : gap > 30 && behind > 0) && G.t > RV.nextRaid && Math.hypot(player.x - PILE.x, player.z - PILE.z) > 6 && Math.hypot(PILE.x - RIVAL.x, PILE.z - RIVAL.z) < 24 && G.timeLeft > 10) {
-      RV.state = 'raid'; RV.t = 0; RV.raids++; RV.nextRaid = G.t + (sly ? 11 : bold ? 15 : 25); showBanner('Hank is stealing from your tarp!', null, 2.4);
+      RV.state = 'raid'; RV.t = 0; RV.raids++; RV.nextRaid = G.t + (bold ? 15 : 25); showBanner('Hank is stealing from your tarp!', null, 2.4);
     }
     if (RV.state === 'seek') {
       RV.blowing = false;
@@ -270,7 +270,7 @@ function updateRival(dt) {
       RV.chkT = G.t; RV.chkX = RV.x; RV.chkZ = RV.z;
     } else if (sp <= 1) RV.chkT = 0;
   }
-  { const quick = (duelK() === 'boots' ? 1.3 : duelK() === 'night' ? 1.15 : 1) * (dailyTwist() === 'fast' ? 1.2 : 1); sp *= quick; }
+  { if (dailyTwist() === 'fast') sp *= 1.2; }
   RV.vx += (dirx * sp - RV.vx) * damp(8, dt); RV.vz += (dirz * sp - RV.vz) * damp(8, dt);
   pushOut(RV.x + RV.vx * dt, RV.z + RV.vz * dt, 0.3, _rv); RV.x = _rv.x; RV.z = _rv.z;
   if (sp > 0) RV.yaw += wrapAng(Math.atan2(dirx, dirz) - RV.yaw) * damp(9, dt);

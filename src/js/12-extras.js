@@ -23,7 +23,7 @@ function updateGhosts(dt) {
       if (G.t < gh.next) return;
       const a = Math.random() * 6.28; parkClamp(Math.cos(a) * 30, Math.sin(a) * 30, 2, _gh); gh.x = _gh.x; gh.z = _gh.z;
       const r = Math.random(); gh.target = r < 0.55 ? 'me' : r < 0.85 && RV.active ? 'hank' : 'roam'; gh.state = 'float'; gh.fade = 0; gh.g.visible = true; gh.t = 0;
-      if (gh.target === 'me') threatBanner('A ghost is floating to your pile!');
+      if (gh.target === 'me') threatBanner('A ghost is floating to your pile!', gh, 'ghost');
     }
     let tx = gh.x, tz = gh.z, sp = 0;
     if (gh.state === 'float') {
@@ -112,7 +112,7 @@ function critSpawn(c) {
   else { const a = Math.random() * 6.28; parkClamp(Math.cos(a) * 40, Math.sin(a) * 40, 1.6, _cr); c.x = _cr.x; c.z = _cr.z; }
   c.target = Math.random() < 0.6 || !RV.active ? 'me' : 'hank';
   c.state = 'go'; c.t = 0; c.g.visible = true; c.ox = (Math.random() - 0.5) * PILE.r * 0.8; c.oz = (Math.random() - 0.5) * PILE.r * 0.8;
-  if (c.target === 'me') threatBanner(`${K.name} is heading for your pile!`);
+  if (c.target === 'me') threatBanner(`${K.name} is heading for your pile!`, c, 'paw');
 }
 function critLeave(c, flee) {   // squirrels run back up a tree, goats back to the pen, monkeys out of the park
   c.state = flee ? 'flee' : 'leave'; c.t = 0; c.via = null; c.target = null;
@@ -164,7 +164,7 @@ function updateCritters(dt) {
         tx = pl.x + c.ox; tz = pl.z + c.oz; sp = 0.7;
       }
       if (c.t > K.dur || !pl) {
-        if (c.kind === 'monkey' && RV.active && Math.random() < 0.5) { c.target = c.target === 'me' ? 'hank' : 'me'; c.state = 'go'; c.t = 0; if (c.target === 'me') threatBanner('The monkey is coming for your pile!'); }
+        if (c.kind === 'monkey' && RV.active && Math.random() < 0.5) { c.target = c.target === 'me' ? 'hank' : 'me'; c.state = 'go'; c.t = 0; if (c.target === 'me') threatBanner('The monkey is coming for your pile!', c, 'paw'); }
         else critLeave(c, false);
       }
     } else if (c.state === 'leave' || c.state === 'flee') {
@@ -402,24 +402,12 @@ function updateLoose(dt, blowing, nx, nz, fx, fz, bR, bCos, bF, kickers) {
 }
 
 
-// ---------- each place has its own rule, and every third level is a duel with one trick of Hank's ----------
+// ---------- each place has its own rule ----------
 const STORM = LOCI === 1, RAIN = LOCI === 2;
-const DUELS = [null,
-  { k: 'honk', text: 'he honks back', say: 'Duel! Hank brought his own horn' },
-  { k: 'boots', text: 'he has turbo boots', say: 'Duel! Hank is wearing turbo boots' },
-  { k: 'blower', text: 'he has a bigger blower', say: 'Duel! Hank brought the big blower' },
-  { k: 'raider', text: 'he keeps raiding your tarp', say: 'Duel! Hank is after your tarp' },
-  { k: 'night', text: 'he is quick in the dark and raids your tarp', say: 'Duel! Hank knows this graveyard' }];
-const duelOf = i => i % 3 === 2 && locOf(i) >= 1 ? DUELS[locOf(i)] : null;
-const duelK = () => { const d = duelOf(levelIdx); return d ? d.k : ''; };
-const ruleLine = i => { const l = locOf(i), d = duelOf(i), rule = l === 1 ? 'Storm: gusts clear open tarps' : l === 2 ? 'Rain: wet leaves blow badly, suck them up' : ''; return [rule, d ? `Duel: ${d.text}` : ''].filter(Boolean).join(' · '); };
-
-// Hank's horn (duel): if you are close to him or to your own tarp while he raids it, he honks you dizzy
-function updateHankHorn() {
-  if (!G.playing || duelK() !== 'honk' || !RV.active || RV.stun > G.t || G.t < (RV.honkT || 8)) return;
-  if (Math.hypot(player.x - RV.x, player.z - RV.z) > 4) return;
-  RV.honkT = G.t + 14; player.dizzy = G.t + 1.6; hornSound(); buzz(60); popText('!', player.x, player.z, 'bad'); showBanner('Hank honked at you!', null, 1.8);
-}
+const ruleSvg = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const ruleLine = i => { const l = locOf(i);
+  return l === 1 ? ruleSvg('<path d="M3 8h11a3 3 0 1 0-3-3M3 13h16a3 3 0 1 1-3 3M3 18h7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>') + 'Gusts clear open tarps'
+    : l === 2 ? ruleSvg('<path d="M12 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12z" fill="currentColor"/>') + 'Wet leaves: suck them up' : ''; };
 
 // half way through, a big pile comes down in the middle: you and Hank both want it
 const BIG_AT = 25, BIG = { x: 0, z: 0, warned: false, done: false, until: 0 };
@@ -551,7 +539,90 @@ function whyLost(sc) {
   if (G.eaten >= 20) return `Animals ate ${G.eaten} of your leaves. Chase them off`;
   if (G.lost >= 30) return `${G.lost} leaves went in the water. Keep clear of the edge`;
   if (LV.suck && G.src[2] < 25) return 'Suck up a full bag and shoot it home';
-  if (LV.horn && !G.hornsUsed && duelK() !== 'honk') return 'Honk next to a loaded Hank: he drops it all';
+  if (LV.horn && !G.hornsUsed) return 'Honk next to a loaded Hank: he drops it all';
   if (!G.stolen) return 'Steal from Hank: suck leaves off the red tarp';
   return 'Fetch the big piles first, then tidy up';
+}
+
+// ---------- warnings: an icon that follows whoever is after your pile, pinned to the screen edge when they are out of view ----------
+const MARK_ICONS = {
+  dog: '<path d="M7 9l-3-4v10zM25 9l3-4v10z" fill="#8a5a33"/><circle cx="16" cy="17" r="10" fill="#c9965a"/><ellipse cx="16" cy="22" rx="5" ry="4" fill="#fff1d6"/><circle cx="12" cy="15" r="1.7"/><circle cx="20" cy="15" r="1.7"/><ellipse cx="16" cy="20" rx="2.2" ry="1.6"/>',
+  kid: '<circle cx="16" cy="18" r="10" fill="#f2c5a0"/><path d="M6 15a10 10 0 0 1 20 0z" fill="#d6402f"/><rect x="20" y="13" width="9" height="3" rx="1.5" fill="#d6402f"/><circle cx="12.500" cy="19" r="1.6"/><circle cx="19.500" cy="19" r="1.6"/><path d="M12 23q4 3 8 0" stroke="#3a2a1a" stroke-width="1.6" fill="none"/>',
+  ghost: '<path d="M7 28V15a9 9 0 0 1 18 0v13l-3-3-3 3-3-3-3 3-3-3z" fill="#e8f2ff" stroke="#3a2a1a" stroke-width="1.6"/><circle cx="13" cy="15" r="2"/><circle cx="19" cy="15" r="2"/>',
+  paw: '<ellipse cx="16" cy="21" rx="7" ry="6" fill="#8a5a33"/><circle cx="7" cy="15" r="3" fill="#8a5a33"/><circle cx="12" cy="9" r="3" fill="#8a5a33"/><circle cx="20" cy="9" r="3" fill="#8a5a33"/><circle cx="25" cy="15" r="3" fill="#8a5a33"/>' };
+const marks = [], _mk = new THREE.Vector3();
+function resetMarks() { for (const m of marks) m.el.remove(); marks.length = 0; }
+function threatMark(who, icon) {
+  if (!who) return;
+  let m = marks.find(x => x.who === who);
+  if (!m) { const el = document.createElement('div'); el.className = 'mark'; el.innerHTML = `<i></i><svg viewBox="0 0 32 32" aria-hidden="true">${MARK_ICONS[icon]}</svg>`; document.body.appendChild(el); m = { who, el }; marks.push(m); }
+  m.until = G.t + 3.2;
+}
+function updateMarks() {
+  for (let k = marks.length - 1; k >= 0; k--) {
+    const m = marks[k];
+    if (!G.playing || G.t > m.until || m.who.active === false) { m.el.remove(); marks.splice(k, 1); continue; }
+    _mk.set(m.who.x, GROUND_Y + 2.1, m.who.z).project(camera);
+    let x = (_mk.x + 1) / 2 * innerWidth, y = (1 - _mk.y) / 2 * innerHeight;
+    if (_mk.z > 1) { x = innerWidth - x; y = innerHeight; }
+    const top = Math.min(170, innerHeight * 0.34), bottom = innerHeight - (isTouch ? Math.min(210, innerHeight * 0.36) : 50);
+    const cx = Math.max(30, Math.min(innerWidth - 30, x)), cy = Math.max(top, Math.min(bottom, y)), off = Math.hypot(x - cx, y - cy) > 4;
+    m.el.style.transform = `translate(${cx}px, ${cy}px)`; m.el.classList.toggle('off', off);
+    if (off) m.el.firstChild.style.transform = `rotate(${Math.atan2(x - cx, cy - y) * 180 / Math.PI}deg)`;
+  }
+}
+
+// ---------- the result: two real heaps of leaves, you and Hank beside them, and Hank has something to say ----------
+const LEAF_PATH = 'M0-6.500C2-4 6-4 5-1C7 1 4 4 1 3.500L0 7L-1 3.500C-4 4-7 1-5-1C-6-4-2-4 0-6.500Z';
+const LEAF_TINTS = ['#e0702e', '#d6402f', '#f2c230', '#e9a23b', '#b8501a'];
+function drawHeap(el, ratio, dur) {
+  const H = 4 + 44 * ratio, W = 30 + 20 * ratio, n = ratio <= 0.02 ? 3 : Math.round(10 + 80 * ratio), pts = [];
+  for (let i = 0; i < n; i++) { const u = (Math.random() * 2 - 1) * (i < n * 0.25 ? 1 : 0.92), v = i < n * 0.25 ? 0 : Math.random(); pts.push([55 + u * W, 54 - v * H * (1 - u * u)]); }
+  pts.sort((a, b) => b[1] - a[1]);
+  el.innerHTML = `<ellipse cx="55" cy="56" rx="${W + 5}" ry="3.500" fill="rgba(58,42,26,0.18)"/>` + pts.map(([x, y], i) =>
+    `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g class="fall" style="animation-delay:${(0.4 + dur * i / n).toFixed(2)}s"><path d="${LEAF_PATH}" transform="rotate(${Math.round(Math.random() * 360)})" fill="${LEAF_TINTS[(Math.random() * 5) | 0]}" stroke="#3a2a1a" stroke-width="0.9" stroke-linejoin="round"/></g></g>`).join('');
+}
+// a little person: mood is 'wait', 'win', 'lose' or 'toss' (Hank flings his rake)
+function guySvg(hank, mood) {
+  const cap = hank ? '#c8402e' : '#3f8f4a', shirt = hank ? '#8a5a33' : '#2f7fd0', up = mood === 'win', down = mood === 'lose' || mood === 'toss';
+  const arm = (x, dir) => `<path d="M${x} 36L${x + dir * (up ? 8 : 5)} ${up ? 22 : 46}" stroke="#3a2a1a" stroke-width="7" stroke-linecap="round"/><path d="M${x} 36L${x + dir * (up ? 8 : 5)} ${up ? 22 : 46}" stroke="${shirt}" stroke-width="3.500" stroke-linecap="round"/>`;
+  const mouth = up ? '<path d="M17 24q5 7 10 0z" fill="#7a2a1a"/>' : down ? '<path d="M18 27q4-4 8 0" stroke="#3a2a1a" stroke-width="1.6" fill="none"/>' : '<path d="M19 26h6" stroke="#3a2a1a" stroke-width="1.6"/>';
+  return `<g class="body ${mood}"><path d="M17 48v10M27 48v10" stroke="#3a2a1a" stroke-width="6" stroke-linecap="round"/>${arm(13, -1)}${arm(31, 1)}
+    <rect x="12" y="30" width="20" height="21" rx="8" fill="${shirt}" stroke="#3a2a1a" stroke-width="2"/>
+    <circle cx="22" cy="19" r="12" fill="#f2c5a0" stroke="#3a2a1a" stroke-width="2"/>
+    <path d="M10 15a12 11 0 0 1 24 0z" fill="${cap}" stroke="#3a2a1a" stroke-width="2"/><path d="M${hank ? '10 15h-6' : '34 15h6'}" stroke="${cap}" stroke-width="3.500" stroke-linecap="round"/>
+    <circle cx="18" cy="${down ? 20 : 19}" r="1.7"/><circle cx="26" cy="${down ? 20 : 19}" r="1.7"/>${mouth}${hank ? '<path d="M15 24q3.500-3 7 0q3.500-3 7 0" stroke="#6e5f47" stroke-width="2.800" fill="none" stroke-linecap="round"/>' : ''}</g>`
+    + (mood === 'toss' ? '<g class="rake"><path d="M30 44L42 14" stroke="#8a5a33" stroke-width="3" stroke-linecap="round"/><path d="M36 11l9 5M36 11l-1 5M40 13l-1 5M45 16l-1 5" stroke="#3a2a1a" stroke-width="2" stroke-linecap="round"/></g>' : '');
+}
+const HANK_SAYS = {
+  lost: ['Too slow, neighbour!', 'My yard, my rules.', 'Want to borrow my rake?'],
+  close: ['Lucky wind…', 'That was one leaf. Maybe two.', 'You got me. Once.'],
+  won: ['My back hurts today.', 'I was only warming up.', 'Fine. FINE.'],
+  crushed: ['That rake was rubbish anyway.', 'I am moving house.'] };
+const anyOf = a => a[(Math.random() * a.length) | 0];
+function showFinale(sc, them, stars, vs, run) {
+  const top = Math.max(1, sc, them), dur = (900 + Math.min(900, sc * 4)) / 1000;
+  drawHeap($('moundYou'), sc / top, dur); drawHeap($('moundThem'), them / top, dur);
+  $('guyYou').innerHTML = guySvg(false, 'wait'); $('guyThem').innerHTML = guySvg(true, 'wait'); $('guyThem').style.visibility = vs ? '' : 'hidden';
+  $('hankSay').hidden = true; for (const e of document.querySelectorAll('.confleaf')) e.remove();
+  setTimeout(() => {
+    if (run !== G.runId) return;
+    $('guyYou').innerHTML = guySvg(false, stars ? 'win' : 'lose');
+    if (!vs) return;
+    $('guyThem').innerHTML = guySvg(true, stars === 3 ? 'toss' : stars ? 'lose' : 'win');
+    $('hankSay').textContent = `Hank: “${anyOf(HANK_SAYS[!stars ? 'lost' : stars === 3 ? 'crushed' : sc - them <= Math.max(15, them * 0.1) ? 'close' : 'won'])}”`; $('hankSay').hidden = false;
+    if (stars === 3) leafParty();
+  }, 450 + dur * 1000 + 250);
+}
+function leafParty() {
+  for (let i = 0; i < 36; i++) {
+    const e = document.createElement('i'); e.className = 'confleaf';
+    e.style.cssText = `left:${Math.random() * 100}%;background:${LEAF_TINTS[i % 5]};animation-delay:${(Math.random() * 1.2).toFixed(2)}s;animation-duration:${(2 + Math.random() * 1.5).toFixed(2)}s`;
+    $('endScreen').appendChild(e); setTimeout(() => e.remove(), 5000);
+  }
+}
+const L_rival = () => !!LEVELS[levelIdx].rival;
+function menuHank(rival, stars) {
+  const el = $('menuSay'); el.hidden = !rival; if (!rival) return;
+  el.innerHTML = `<svg viewBox="6 4 32 30" aria-hidden="true">${guySvg(true, stars === 3 ? 'lose' : 'wait')}</svg><span>Hank: “${stars === 3 ? 'Alright, you are good here.' : stars ? 'You won once. Do it again.' : 'Think you can beat me?'}”</span>`;
 }

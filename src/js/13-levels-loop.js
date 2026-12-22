@@ -97,8 +97,7 @@ function frame(now) {
   updateRival(dt);
   updateBuggy(dt, BUG); updateBuggy(dt, HBUG);
   updateRide(dt);
-  updateBigPile(); updateHankHorn(); updateRain(dt); updateMusic();
-  if (G.playing && !G.duelSaid && ROUND - G.timeLeft > 2.6) { G.duelSaid = true; const d = duelOf(levelIdx); if (d && RV.active) showBanner(d.say, null, 2.8); }
+  updateBigPile(); updateRain(dt); updateMusic(); updateMarks();
   updateGhosts(dt); updateCritters(dt); updateWater(dt); updateBall(dt); updateSnow(dt);
   if (BORDER.lvl) { BORDER.g.position.set(PILE.x, GROUND_Y, PILE.z); if (BORDER.wob > 0) { BORDER.wob = Math.max(0, BORDER.wob - dt * 3); if (BORDER.net) BORDER.net.scale.set(1 + Math.sin(G.t * 40) * 0.03 * BORDER.wob, 1, 1 + Math.cos(G.t * 40) * 0.03 * BORDER.wob); } }
   if (headLamp) headLamp.position.set(player.x + player.fx * 1.2, 2.6, player.z + player.fz * 1.2);
@@ -137,11 +136,10 @@ function frame(now) {
     countPile();
     if (G.playing) {
       ui.goalChip.classList.toggle('reached', G.score >= goalOf());
-      if (RV.active) {   // the race with Hank: a tug-of-war bar plus who leads and by how much
+      if (RV.active) {   // the race with Hank: both scores side by side and a tug-of-war bar
         const me = Math.max(0, G.score), h = Math.max(0, RV.score), tot = me + h, d = me - h, close = tot > 0 && Math.abs(d) <= Math.max(15, 0.08 * Math.max(me, h));
         const share = tot > 0 ? me / tot * 100 : 50; $('raceMe').style.width = share + '%'; $('raceHank').style.width = (100 - share) + '%';
-        const st = tot === 0 ? 'Beat Hank!' : close ? 'Neck and neck!' : d > 0 ? `You lead by ${fmt(d)}` : `Hank leads by ${fmt(-d)}`, cls = tot === 0 ? '' : close ? 'tie' : d > 0 ? 'me' : '';
-        if (st !== G.raceTxt) { G.raceTxt = st; $('raceTxt').textContent = st; $('raceStat').className = 'rstat ' + cls; }
+        $('rbar').classList.toggle('tie', close);
       }
       if (ROUND - G.timeLeft >= ACT2 && !G.act2) { G.act2 = true; if (LV.gust || LV.dogs > 1) { showBanner('The wind picks up!', null, 2); if (audio) jingle([2, 5, 9], 0.08, 0.05); } }
       if (G.timeLeft <= FINALE && !G.finale) { G.finale = true; ui.timeChip.classList.add('finale'); $('hud').classList.add('showdown'); showBanner(vsHank() ? (G.score > RV.score ? 'Final 15 seconds! Hold your lead' : 'Final 15 seconds! Catch Hank') : 'Final 15 seconds!', null, 2.4); if (audio) jingle([4, 7, 9], 0.1, 0.05); }

@@ -114,7 +114,7 @@ function updateKids(dt) {
       if (LV.recess && G.t - (G.bellT || -99) > 6) { G.bellT = G.t; showBanner('Ring ring! Recess!', null, 2); if (audio) { const t0 = audio.ctx.currentTime; for (let b = 0; b < 6; b++) bell(noteF(12 + (b % 2) * 2), t0 + b * 0.09, 0.06, 0.25); } }
       const e = entrances[(Math.random() * entrances.length) | 0]; c.x = e[0]; c.z = e[1]; c.state = 'run'; c.g.visible = true; c.jy = 0;
       c.hank = RV.active && Math.random() < 0.4;
-      if (c.hank) showBanner('A kid is running to Hank\'s pile. Let them!', null, 2); else threatBanner('A kid is running to your pile!');
+      if (c.hank) showBanner('A kid is running to Hank\'s pile. Let them!', null, 2); else threatBanner('A kid is running to your pile!', c, 'kid');
     }
     let tx = c.x, tz = c.z, sp = 0;
     if (c.state === 'run') {

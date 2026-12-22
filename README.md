@@ -15,7 +15,6 @@ Your progress and coins are saved in your browser.
 
 - **The race:** beat Hank to unlock the next level; beat him by 25% or 50% for more stars.
 - **Place rules:** storm gusts on Market Square, wet leaves in the Suburbs.
-- **Duels:** every third level (from Market Square on) gives Hank his own trick.
 - **Big pile:** half way through a round a heap drops in the middle. First come, first served.
 - **Horn:** scares off dogs and kids, and makes a loaded Hank drop his leaves.
 - **Daily challenge:** one level with a twist, a new one every day, with a coin reward and a day streak.
@@ -40,7 +39,7 @@ src/
     09-ui.js          menu, shop, banners, end screen, progress
     10-play.js        player, horn, blowing, sucking, leaves, camera
     11-carts.js       the leaf buggy and the ride-on vacuum
-    12-extras.js      ghosts, animals, football, loose props, duels, big pile,
+    12-extras.js      ghosts, animals, football, loose props, big pile,
                       music, daily challenge
     13-levels-loop.js level variations, weather, night, main loop
 build.js              builds index.html from src/

@@ -23,10 +23,10 @@ function renderMenu() {
   const li = locOf(levelIdx);
   // the map: every place you have reached, joined by a winding trail
   const map = $('map'), mapIn = $('mapIn'), prevScroll = map.scrollLeft; mapIn.innerHTML = '';
-  const open = LOCS.map((_, l) => l).filter(l => unlocked(season, l * 3)), STEP = 88, X0 = 44;
-  const pts = open.map((l, k) => [X0 + k * STEP, k % 2 ? 60 : 30]);
+  const open = LOCS.map((_, l) => l).filter(l => unlocked(season, l * 3)), narrow = matchMedia('(orientation: landscape) and (max-width: 640px) and (max-height: 560px)').matches, STEP = narrow ? 52 : 88, X0 = 44;
+  const pts = open.map((l, k) => [X0 + k * STEP, k % 2 ? 40 : 28]);
   const more = open.length < LOCS.length, W = X0 * 2 + (open.length - 1) * STEP + (more ? 34 : 0);
-  mapIn.style.width = W + 'px';
+  mapIn.style.width = W + 'px'; map.classList.toggle('narrow', narrow);
   let d = pts.length ? `M${pts[0][0]} ${pts[0][1]}` : '';
   for (let k = 1; k < pts.length; k++) { const [x0, y0] = pts[k - 1], [x1, y1] = pts[k], mx = (x0 + x1) / 2; d += ` C${mx} ${y0} ${mx} ${y1} ${x1} ${y1}`; }
   const last = pts[pts.length - 1];
@@ -58,10 +58,11 @@ function renderMenu() {
   }
   // arriving somewhere new
   const fresh = levelIdx % 3 === 0 && !(progress[season].stars[levelIdx] > 0) && levelIdx > 0;
+  menuHank(L_rival(), progress[season].stars[levelIdx] || 0);
   $('newLoc').hidden = !fresh; if (fresh) $('newLoc').textContent = `New place: ${LOCS[li].name}`;
   $('intro').hidden = true; $('intro').textContent = '';   // the level's own explanation takes this room now
   const L = LEVELS[levelIdx], [name, desc0] = L.a, desc = levelText(desc0), bestS = progress[season].best[levelIdx] || 0;
-  $('lvlInfo').innerHTML = `<b>${lvlName(levelIdx)}: ${name}</b><span>${desc}</span>${L.rival && ruleLine(levelIdx) ? `<span class="rule">${ruleLine(levelIdx)}</span>` : ''}<span class="goal">${goalLine(L)}${bestS ? ` · best ${fmt(bestS)}` : ''}</span>`;
+  $('lvlInfo').innerHTML = `<b>${lvlName(levelIdx)}: ${name}</b><span>${desc}</span>${L.rival && ruleLine(levelIdx) ? `<span class="rule">${ruleLine(levelIdx)}</span>` : ''}<span class="goal">${goalLine(L)}${bestS ? `<span class="need">best ${fmt(bestS)}</span>` : ''}</span>`;
   { const pr = progress[season], c = pr.coins || 0, any = Object.values(UP()).some(v => v > 0);
     $('shopBtn').hidden = false; $('coinN').innerHTML = c + (shopNew().length ? '<span class="newtag">New</span>' : ''); $('shopBtn').setAttribute('aria-label', `Upgrades, ${c} coins`); }
   dailyMenu(); if (dailyOn()) $('lvlInfo').querySelector('span').textContent = dailyLine();
@@ -141,8 +142,8 @@ function startGame() {
   requestAnimationFrame(() => { $('banner').style.top = ($('hud').getBoundingClientRect().bottom + 8) + 'px'; });
   G.gust = { next: LV.gust ? G.t + ACT2 + 1 + Math.random() * 3 : 1e9, warn: false, active: false, t: 0, dur: 3.5, dx: 1, dz: 0, peak: LV.gust > 1 ? 5.8 : 4.8 };
   dogs.forEach((d, k) => { d.active = k < LV.dogs; Object.assign(d, { x: 7 - k * 5, z: 5 - k * 3, vx: 0, vz: 0, state: 'walk', speed: 1.4, tx: 4 - k * 3, tz: 7 - k * 2, lastPile: G.t + k * 6 }); });
-  resetRivalTarp(); $('vsHank').hidden = !LV.rival; $('hankN').textContent = '0'; G.raceTxt = ''; $('raceTxt').textContent = 'Beat Hank!'; $('raceStat').className = 'rstat'; $('raceMe').style.width = $('raceHank').style.width = '50%';
-  G.daily = dailyOn(); if (G.daily && daily.twist === 'quiet') G.horns = 0; if (G.daily && daily.twist === 'gusty') G.gust.next = G.t + 6; navReset(); resetBigPile(); G.duelSaid = false; G.loadSaid = false; player.dizzy = 0; RV.honkT = 0; RV.rush = 0; RV.active = !!LV.rival; rivalGroup.visible = RV.active; for (const i of RV.bag) { ST[i] = 1; P[i * 3 + 1] = 1; } RV.bag.length = 0; Object.assign(RV, { banked: 0, nextRaid: G.t + (duelK() === 'raider' || duelK() === 'night' ? 8 : 12), skill: 1, k: 1, goal: hankGoal(LV), tactic: 'own', plan: 'own', replan: 0, planT: {}, switches: 0, binPts: 0, blocks: 0, raids: 0, said: {}, saidT: 0, away: 0, stolenSeen: 0, lastStolenT: -99, haulTo: '', snatchSaid: 0, bonus: 0, streak: 0, lastGain: -9, mult: 1, lastRn: 0, rest: 0, det: null, ban: null, chkT: 0, chkX: 0, chkZ: 0, empty: 0, carry: 0, seekStuck: 0, homeNear: 0, raidStuck: 0, hops: 0, late: false, raidD: undefined, haulD: undefined, haulStuck: 0, x: RIVAL.x + 3, z: RIVAL.z - 2, vx: 0, vz: 0, state: 'seek', stun: 0, score: 0, retarget: 0, blowing: false }); if (RV.active) drawRivalLabel(0);
+  resetRivalTarp(); $('vsHank').hidden = $('hankSide').hidden = !LV.rival; ui.score.closest('.chip').classList.toggle('race-on', !!LV.rival); $('hankN').textContent = '0'; $('rbar').classList.remove('tie'); $('raceMe').style.width = $('raceHank').style.width = '50%';
+  G.threatSaid = false; resetMarks(); G.daily = dailyOn(); if (G.daily && daily.twist === 'quiet') G.horns = 0; if (G.daily && daily.twist === 'gusty') G.gust.next = G.t + 6; navReset(); resetBigPile(); G.loadSaid = false; RV.rush = 0; RV.active = !!LV.rival; rivalGroup.visible = RV.active; for (const i of RV.bag) { ST[i] = 1; P[i * 3 + 1] = 1; } RV.bag.length = 0; Object.assign(RV, { banked: 0, nextRaid: G.t + 12, skill: 1, k: 1, goal: hankGoal(LV), tactic: 'own', plan: 'own', replan: 0, planT: {}, switches: 0, binPts: 0, blocks: 0, raids: 0, said: {}, saidT: 0, away: 0, stolenSeen: 0, lastStolenT: -99, haulTo: '', snatchSaid: 0, bonus: 0, streak: 0, lastGain: -9, mult: 1, lastRn: 0, rest: 0, det: null, ban: null, chkT: 0, chkX: 0, chkZ: 0, empty: 0, carry: 0, seekStuck: 0, homeNear: 0, raidStuck: 0, hops: 0, late: false, raidD: undefined, haulD: undefined, haulStuck: 0, x: RIVAL.x + 3, z: RIVAL.z - 2, vx: 0, vz: 0, state: 'seek', stun: 0, score: 0, retarget: 0, blowing: false }); if (RV.active) drawRivalLabel(0);
   placeTrash();
   G.lastRaid = -99; placeKids(); for (const j of joggers) j.stun = 0; for (const pg of pigeons) pg.stun = 0;
   placeJoggers(); BALL.started = false; for (const gh of ghosts) { gh.state = 'off'; gh.next = 0; gh.y = 0; } for (const c of critters) { c.state = 'off'; c.next = 0; c.g.visible = false; } G.lostHint = false;
@@ -172,7 +173,7 @@ function startGame() {
   if (!tip && LOC.tip && levelIdx % 3 === 0) tip = LOC.tip;
   if (tip && (levelIdx <= 2 || levelIdx === 4 || levelIdx === 6)) { const lvAt = levelIdx; setTimeout(() => { if (G.playing && levelIdx === lvAt) { showBanner(tip, null, 4.5); if (levelIdx === 1) nudge('suckBtn'); if (levelIdx === 6) nudge('cartTool'); } }, 2700 + G.tipDelay); }
 }
-const LOG_V = 104;
+const LOG_V = 107;
 let lastLog = null;
 async function logRound(row) {
   try {
@@ -201,12 +202,11 @@ function endGame() {
   pr.coins = (pr.coins || 0) + earned;
   const dayLine = dailyResult(sc, stars > 0);
   { const can = shopOpen().some(d => { const l = UP()[d.k] || 0; return l < d.costs.length && pr.coins >= d.costs[l]; });
-    $('endCoins').hidden = !pr.coins; $('endCoins').innerHTML = `<span class="coin"></span>+${earned} coins · ${pr.coins} total${can ? ' · upgrade in the menu' : ''}`; }
-  const nu = nextUnlock(), left = nu ? nu.need - levelsDone() : 0;
+    $('endCoins').hidden = !pr.coins; $('endCoins').innerHTML = `<span class="coin"></span>+${earned} · ${pr.coins}${can ? '<span class="newtag">Upgrade</span>' : ''}`; }
   $('endChal').innerHTML = (dayLine ? `<span class="done">${dayLine}</span>` : '')
     + (vsHank(L) && !stars ? `<span class="why">${whyLost(sc)}</span>` : vsHank(L) && stars < 3 ? `<span class="done">${'★'.repeat(stars + 1)} at ${fmt(Math.ceil(Math.max(1, RV.score) * MARGIN[stars]) + 1)}</span>` : '')
-    + (bestBonus ? `<span class="done">Beat your best by ${fmt(sc - prevBest)}: +${bestBonus} coins</span>` : prevBest > 0 ? `<span>Your best here: ${fmt(prevBest)}</span>` : '') + (shopOpen().some(d => !openBefore.includes(seenKey(d))) ? `<span class="done">New in the shop: ${shopOpen().filter(d => !openBefore.includes(seenKey(d))).map(d => d.name + (tiersOpen(d) > 1 ? ' ' + tiersOpen(d) : '')).join(', ')}</span>` : nu ? `<span>Next in the shop: ${nu.d.name}${nu.tier > 1 ? ' ' + nu.tier : ''} after ${left} more level${left > 1 ? 's' : ''}</span>` : '') + (stars > prevStars ? `<span class="done">${'★'.repeat(stars - prevStars)} new: +${(stars - prevStars) * 10} coins</span>` : '')
-    + (LOC.edge || LOC.water ? `<span>Lost in the water: ${G.lost}</span>` : '') + (G.eaten ? `<span>Eaten by animals: ${G.eaten}</span>` : '') + (LV.ghosts ? `<span>Ghosts scared off: ${G.ghostsScared}</span>` : '');
+    + (bestBonus ? `<span class="done">Beat your best by ${fmt(sc - prevBest)}: +${bestBonus} coins</span>` : '')
+    + (shopOpen().some(d => !openBefore.includes(seenKey(d))) ? `<span class="done">New in the shop: ${shopOpen().filter(d => !openBefore.includes(seenKey(d))).map(d => d.name + (tiersOpen(d) > 1 ? ' ' + tiersOpen(d) : '')).join(', ')}</span>` : '');
   saveProgress();
   { const r = x => Math.round(x * 10) / 10;
     lastLog = null; $('noteBtn').hidden = true; $('noteBtn').disabled = false; $('noteBtn').textContent = '✎ Add a note about this round'; $('noteForm').hidden = true; $('noteIn').value = '';
@@ -236,8 +236,9 @@ function endGame() {
       else if (sc > prevBest && prevBest > 0) { $('endRecord').hidden = false; jingle([7, 9, 12, 14], 0.08, 0.06); }
       else if (stars === 3) jingle([10, 12, 14], 0.09, 0.06);
     };
-    requestAnimationFrame(stepEnd); } $('finalTarget').textContent = vsHank(L) ? 'Hank ' + fmt(RV.score) : fmt(sg[0]); $('finalBest').textContent = fmt(pr.best[levelIdx]);
-  $('finalDogs').textContent = G.dogsChased; $('finalDogs').parentElement.hidden = !G.dogsChased; $('finalTargetL').textContent = vsHank(L) ? 'vs' : 'Goal';
+    requestAnimationFrame(stepEnd); } $('finalTarget').textContent = vsHank(L) ? fmt(RV.score) : fmt(sg[0]);
+  showFinale(sc, vsHank(L) ? RV.score : sg[0], stars, vsHank(L), G.runId); $('finalBest').textContent = fmt(pr.best[levelIdx]);
+  $('finalTargetL').textContent = vsHank(L) ? 'Hank' : 'Goal';
   const hasNext = stars > 0 && levelIdx < LEVELS.length - 1;
   $('nextBtn').hidden = !hasNext;
   if (hasNext) $('nextBtn').textContent = locOf(levelIdx + 1) === LOCI ? 'Next level' : (progress[season].stars[levelIdx + 1] > 0 ? `Go to ${LOCS[locOf(levelIdx + 1)].name}` : 'On to a new place');
@@ -346,7 +347,10 @@ function countPile() {
   G.score = G.banked + n + Math.floor(G.bonus) + G.binned - 5 * tOn; drawPileLabel(G.score);
 }
 function nudge(id) { const el = $(id); el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); }
-function threatBanner(text) {
+function threatBanner(text, who, icon) {
+  threatMark(who, icon);
+  if (G.threatSaid) return;   // the words only the first time in a round; after that the marker says it
+  G.threatSaid = true;
   if (LV.horn && G.horns > 0) showBanner(`${text} Honk!`, null, 2.2);
   else showBanner(text, null, 2.4);
 }

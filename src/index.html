@@ -16,7 +16,7 @@
 
 <div class="hud" id="hud" hidden>
   <div class="lcol"><div class="chip time" id="timeChip"><span class="val" id="time">1:00</span><span class="left" id="leftN" hidden></span></div><button class="pausebtn" id="pauseBtn" type="button" aria-label="Pause"><i></i><i></i></button></div>
-  <div class="chip score"><span class="lbl" id="scoreLbl">On the pile</span><span class="sv"><span class="val" id="score">0</span><span class="of" id="goalChip">/<span id="goal">0</span></span></span><span class="cbar"><i id="comboFill"></i></span><span class="vs" id="vsHank" hidden><span class="race"><span class="rbar"><i id="raceMe"></i><i id="raceHank"></i></span><span class="rh">Hank <b id="hankN">0</b></span></span><span class="rstat" id="raceStat"><span id="raceTxt">Beat Hank!</span></span><i id="hankDo" hidden></i></span></div>
+  <div class="chip score"><span class="lbl" id="scoreLbl">On the pile</span><div class="versus"><span class="side you"><span class="sv"><span class="val" id="score">0</span><span class="of" id="goalChip">/<span id="goal">0</span></span></span><small>You</small></span><span class="side hank" id="hankSide" hidden><b class="val" id="hankN">0</b><small>Hank</small></span></div><span class="cbar"><i id="comboFill"></i></span><span class="vs" id="vsHank" hidden><span class="rbar" id="rbar"><i id="raceMe"></i><i id="raceHank"></i></span><i id="hankDo" hidden></i></span></div>
   <div class="tools" id="tools" hidden>
     <div class="tool" id="suckBtn"><span class="lbl" id="bagLbl">Bag</span><span class="bar"><i id="bagFill"></i></span><span class="key" id="suckKey"></span></div>
     <div class="tool" id="hornBtn"><span class="lbl">Honk</span><span class="key" id="hornKey">●●●</span></div>
@@ -39,6 +39,7 @@
       <span class="newloc" id="newLoc" hidden></span>
       <p id="intro"></p>
       <div class="lvlinfo" id="lvlInfo"></div>
+      <p class="say menu" id="menuSay" hidden></p>
       <div class="startrow"><button class="btn" id="startBtn" type="button">Start</button><button class="btn ghost" id="dailyBtn" type="button" hidden>Daily</button><button class="btn ghost shop" id="shopBtn" type="button" hidden><span class="coin"></span><span id="coinN">0</span></button></div>
       <details class="help"><summary>Controls</summary><div class="keys" id="keysDesktop"><b>WASD</b>: walk · <b>hold left mouse</b>: blow · <b>quick click</b>: honk<br><b>hold E</b>: suck · <b>right mouse, let go</b>: shoot</div><div class="keys" id="keysTouch" hidden><b>left thumb</b>: walk · <b>hold right thumb</b>: blow · <b>quick tap</b>: honk<br><b>hold suck</b>: suck · <b>drag from suck, let go</b>: shoot</div></details>
     </div>
@@ -70,10 +71,10 @@
     <span class="eyebrow" id="endLevel">Level 1</span>
     <div class="endtitle" id="endTitle">Done!</div>
     <div class="stars" id="endStars" aria-label="stars"></div>
-    <div class="big-score" id="finalScore">0</div>
+    <div class="heaps"><svg class="guy" id="guyYou" viewBox="0 0 44 62" aria-hidden="true"></svg><div class="heap you"><b class="big-score" id="finalScore">0</b><svg class="mound" id="moundYou" viewBox="0 0 110 60" aria-hidden="true"></svg><span>You</span></div><div class="heap them"><b class="big-score" id="finalTarget">0</b><svg class="mound" id="moundThem" viewBox="0 0 110 60" aria-hidden="true"></svg><span id="finalTargetL">Goal</span></div><svg class="guy" id="guyThem" viewBox="0 0 44 62" aria-hidden="true"></svg></div>
+    <p class="say" id="hankSay" hidden></p>
     <span class="record" id="endRecord" hidden>New record!</span>
-    <span class="coins" id="endCoins" hidden></span>
-    <div class="row"><span><span id="finalTargetL">Goal</span> <b id="finalTarget">0</b></span><span>Best <b id="finalBest">0</b></span><span>Chased off <b id="finalDogs">0</b></span></div>
+    <div class="row"><span class="coins" id="endCoins" hidden></span><span>Best <b id="finalBest">0</b></span></div>
     <div class="endch" id="endChal"></div>
     <button class="btn" id="nextBtn" type="button">Next</button>
     <div class="btnrow"><button class="btn ghost" id="againBtn" type="button">Retry</button><button class="btn ghost" id="menuBtn" type="button">Menu</button></div>

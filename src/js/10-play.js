@@ -22,9 +22,9 @@ function updatePlayer(dt) {
   input.cancelS = false; player.wasSuck = sp;
   player.aiming = input.sling && bagN() > 0;
   const sucking = input.suck && LV.suck && !input.sling;
-  const blowNow = press && G.t >= (player.dizzy || 0) && !sucking && !player.aiming && !(G.t - pressT < TAP && LV.horn);
+  const blowNow = press && !sucking && !player.aiming && !(G.t - pressT < TAP && LV.horn);
   const turbo = blowNow;
-  const dizzy = G.t < (player.dizzy || 0), maxSpeed = (sucking ? 4.4 : player.aiming ? 3.8 : 5) * SPEED_K * (dizzy ? 0.2 : 1);
+  const maxSpeed = (sucking ? 4.4 : player.aiming ? 3.8 : 5) * SPEED_K;
   player.suck = sucking;
   const im = Math.hypot(input.mx, input.mz), moving = im > 0.15;
   const tx = input.mx * maxSpeed, tz = input.mz * maxSpeed, accel = LOC.ice ? (moving ? 3 + 2 * (UP().shoes || 0) : 0.8 + 2.2 * (UP().shoes || 0)) : moving ? 12 : 14;
@@ -123,7 +123,7 @@ function dogDecide(dog, force) {
   const r = force ? 0 : Math.random();
   if (dogMayRaid(dog) && r < (LV.dog > 1 ? 0.8 : 0.6)) {
     dog.state = 'toPile'; dog.speed = 4.2; dog.tx = PILE.x + (Math.random() - 0.5) * 1.5; dog.tz = PILE.z + (Math.random() - 0.5) * 1.5; dog.lastPile = G.lastRaid = G.t;
-    G.raidN = (G.raidN || 0) + 1; threatBanner(`${dog.name} is running to your pile!`); bark();
+    G.raidN = (G.raidN || 0) + 1; threatBanner(`${dog.name} is running to your pile!`, dog, 'dog'); bark();
   } else if (r < 0.55) { dog.state = 'zoom'; dog.speed = 5; dog.waypoints = 3; [dog.tx, dog.tz] = freeSpot(); }
   else { dog.state = 'walk'; dog.speed = 1.3 + Math.random() * 0.5; [dog.tx, dog.tz] = freeSpot(); }
 }
@@ -582,7 +582,7 @@ function updateLeaves(dt) {
   if (RV.active && RV.state === 'seek' && RV.stun <= G.t) kickers.push(RV);
   updateTrash(dt, blowing, nx, ny, nz, fx, fz, bR, bCos, bF, sucking);
   const rvS = RV.active && RV.suck && G.playing && RV.bag.length < (RV.cap || 0), rsx = RV.x + RV.fx * 0.8, rsz = RV.z + RV.fz * 0.8, RS2 = RV_SUCK_R * RV_SUCK_R, RS_COS = Math.cos(0.75);
-  const rvB = RV.active && RV.blowing && G.playing, rnx = RV.x + RV.fx * 0.6, rnz = RV.z + RV.fz * 0.6, rfx = RV.fx, rfz = RV.fz, big = duelK() === 'blower', RV_R = big ? 7.6 : 6.4, RV_COS = Math.cos(big ? 0.68 : 0.58), RV_F = 42 * (RV.k || 1) * (LOC.blowK || 1) * (big ? 1.3 : 1) * (RAIN ? 0.8 : 1), RR2 = RIVAL.r * RIVAL.r * 0.85, SAFE_R = (RIVAL.r + 0.3) ** 2, SAFE_P = (PILE.r + 0.3) ** 2;
+  const rvB = RV.active && RV.blowing && G.playing, rnx = RV.x + RV.fx * 0.6, rnz = RV.z + RV.fz * 0.6, rfx = RV.fx, rfz = RV.fz, RV_R = 6.4, RV_COS = Math.cos(0.58), RV_F = 42 * (RV.k || 1) * (LOC.blowK || 1) * (RAIN ? 0.8 : 1), RR2 = RIVAL.r * RIVAL.r * 0.85, SAFE_R = (RIVAL.r + 0.3) ** 2, SAFE_P = (PILE.r + 0.3) ** 2;
   for (const c of kids) if (c.g.visible && c.jy < 0.4) kickers.push(c);
   for (const gh of ghosts) if (gh.state === 'float' || gh.state === 'boo') kickers.push(gh);
   if (BALL.on && Math.hypot(BALL.vx, BALL.vz) > 1) kickers.push(BALL);
