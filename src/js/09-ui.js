@@ -39,7 +39,7 @@ function renderMenu() {
     b.style.left = pts[k][0] + 'px'; b.style.top = pts[k][1] + 'px'; b.setAttribute('role', 'listitem');
     b.innerHTML = `<span class="ico"><svg viewBox="0 0 32 32" aria-hidden="true">${LOC_ICONS[lo.icon] || ''}</svg></span><span class="nm">${lo.name}</span><span class="st">★ ${st}/9</span>`;
     b.setAttribute('aria-label', `${lo.name}, ${st} of 9 stars${l === li ? ', selected' : ''}`);
-    b.addEventListener('click', () => { if (l === li) return; let best = l * 3; for (let j = 0; j < 3; j++) if (unlocked(season, l * 3 + j)) best = l * 3 + j; levelIdx = best; renderMenu(); });
+    b.addEventListener('click', () => { if (l === li) return; dailyEnd(false); let best = l * 3; for (let j = 0; j < 3; j++) if (unlocked(season, l * 3 + j)) best = l * 3 + j; levelIdx = best; renderMenu(); });
     mapIn.appendChild(b);
   });
   map.scrollLeft = prevScroll;
@@ -53,7 +53,7 @@ function renderMenu() {
     const st = progress[season].stars[i] || 0;
     b.innerHTML = `<span class="n">${k + 1}</span><span class="s">${'★'.repeat(st) + '☆'.repeat(3 - st)}</span>`;
     b.setAttribute('aria-label', `${LOCS[li].name}, challenge ${k + 1}, ${st} stars`);
-    b.addEventListener('click', () => { levelIdx = i; renderMenu(); });
+    b.addEventListener('click', () => { dailyEnd(false); levelIdx = i; renderMenu(); });
     box.appendChild(b);
   }
   // arriving somewhere new
@@ -61,9 +61,10 @@ function renderMenu() {
   $('newLoc').hidden = !fresh; if (fresh) $('newLoc').textContent = `New place: ${LOCS[li].name}`;
   $('intro').hidden = true; $('intro').textContent = '';   // the level's own explanation takes this room now
   const L = LEVELS[levelIdx], [name, desc0] = L.a, desc = levelText(desc0), bestS = progress[season].best[levelIdx] || 0;
-  $('lvlInfo').innerHTML = `<b>${lvlName(levelIdx)}: ${name}</b><span>${desc}</span><span class="goal">${goalLine(L)}${bestS ? ` · best ${fmt(bestS)}` : ''}</span>`;
+  $('lvlInfo').innerHTML = `<b>${lvlName(levelIdx)}: ${name}</b><span>${desc}</span>${L.rival && ruleLine(levelIdx) ? `<span class="rule">${ruleLine(levelIdx)}</span>` : ''}<span class="goal">${goalLine(L)}${bestS ? ` · best ${fmt(bestS)}` : ''}</span>`;
   { const pr = progress[season], c = pr.coins || 0, any = Object.values(UP()).some(v => v > 0);
     $('shopBtn').hidden = false; $('coinN').innerHTML = c + (shopNew().length ? '<span class="newtag">New</span>' : ''); $('shopBtn').setAttribute('aria-label', `Upgrades, ${c} coins`); }
+  dailyMenu(); if (dailyOn()) $('lvlInfo').querySelector('span').textContent = dailyLine();
   $('startBtn').textContent = li !== LOCI ? `Go to ${LOCS[li].name}` : levelIdx === highestUnlocked(season) && levelIdx > 0 ? 'Continue' : 'Start';
 }
 // every upgrade has three small steps: you feel each one, none of them breaks the game.
@@ -141,7 +142,7 @@ function startGame() {
   G.gust = { next: LV.gust ? G.t + ACT2 + 1 + Math.random() * 3 : 1e9, warn: false, active: false, t: 0, dur: 3.5, dx: 1, dz: 0, peak: LV.gust > 1 ? 5.8 : 4.8 };
   dogs.forEach((d, k) => { d.active = k < LV.dogs; Object.assign(d, { x: 7 - k * 5, z: 5 - k * 3, vx: 0, vz: 0, state: 'walk', speed: 1.4, tx: 4 - k * 3, tz: 7 - k * 2, lastPile: G.t + k * 6 }); });
   resetRivalTarp(); $('vsHank').hidden = !LV.rival; $('hankN').textContent = '0'; G.raceTxt = ''; $('raceTxt').textContent = 'Beat Hank!'; $('raceStat').className = 'rstat'; $('raceMe').style.width = $('raceHank').style.width = '50%';
-  RV.active = !!LV.rival; rivalGroup.visible = RV.active; for (const i of RV.bag) { ST[i] = 1; P[i * 3 + 1] = 1; } RV.bag.length = 0; Object.assign(RV, { banked: 0, nextRaid: G.t + 12, skill: 1, k: 1, goal: hankGoal(LV) / 0.85, tactic: 'own', plan: 'own', replan: 0, planT: {}, switches: 0, binPts: 0, blocks: 0, raids: 0, said: {}, saidT: 0, away: 0, stolenSeen: 0, lastStolenT: -99, haulTo: '', snatchSaid: 0, bonus: 0, streak: 0, lastGain: -9, mult: 1, lastRn: 0, rest: 0, det: null, ban: null, chkT: 0, chkX: 0, chkZ: 0, empty: 0, carry: 0, seekStuck: 0, homeNear: 0, raidStuck: 0, raidD: undefined, haulD: undefined, haulStuck: 0, x: RIVAL.x + 3, z: RIVAL.z - 2, vx: 0, vz: 0, state: 'seek', stun: 0, score: 0, retarget: 0, blowing: false }); if (RV.active) drawRivalLabel(0);
+  G.daily = dailyOn(); if (G.daily && daily.twist === 'quiet') G.horns = 0; if (G.daily && daily.twist === 'gusty') G.gust.next = G.t + 6; navReset(); resetBigPile(); G.duelSaid = false; G.loadSaid = false; player.dizzy = 0; RV.honkT = 0; RV.rush = 0; RV.active = !!LV.rival; rivalGroup.visible = RV.active; for (const i of RV.bag) { ST[i] = 1; P[i * 3 + 1] = 1; } RV.bag.length = 0; Object.assign(RV, { banked: 0, nextRaid: G.t + (duelK() === 'raider' || duelK() === 'night' ? 8 : 12), skill: 1, k: 1, goal: hankGoal(LV), tactic: 'own', plan: 'own', replan: 0, planT: {}, switches: 0, binPts: 0, blocks: 0, raids: 0, said: {}, saidT: 0, away: 0, stolenSeen: 0, lastStolenT: -99, haulTo: '', snatchSaid: 0, bonus: 0, streak: 0, lastGain: -9, mult: 1, lastRn: 0, rest: 0, det: null, ban: null, chkT: 0, chkX: 0, chkZ: 0, empty: 0, carry: 0, seekStuck: 0, homeNear: 0, raidStuck: 0, hops: 0, late: false, raidD: undefined, haulD: undefined, haulStuck: 0, x: RIVAL.x + 3, z: RIVAL.z - 2, vx: 0, vz: 0, state: 'seek', stun: 0, score: 0, retarget: 0, blowing: false }); if (RV.active) drawRivalLabel(0);
   placeTrash();
   G.lastRaid = -99; placeKids(); for (const j of joggers) j.stun = 0; for (const pg of pigeons) pg.stun = 0;
   placeJoggers(); BALL.started = false; for (const gh of ghosts) { gh.state = 'off'; gh.next = 0; gh.y = 0; } for (const c of critters) { c.state = 'off'; c.next = 0; c.g.visible = false; } G.lostHint = false;
@@ -171,7 +172,7 @@ function startGame() {
   if (!tip && LOC.tip && levelIdx % 3 === 0) tip = LOC.tip;
   if (tip && (levelIdx <= 2 || levelIdx === 4 || levelIdx === 6)) { const lvAt = levelIdx; setTimeout(() => { if (G.playing && levelIdx === lvAt) { showBanner(tip, null, 4.5); if (levelIdx === 1) nudge('suckBtn'); if (levelIdx === 6) nudge('cartTool'); } }, 2700 + G.tipDelay); }
 }
-const LOG_V = 101;
+const LOG_V = 104;
 let lastLog = null;
 async function logRound(row) {
   try {
@@ -198,10 +199,12 @@ function endGame() {
   const bestBonus = prevBest > 0 && sc > prevBest ? Math.min(25, 5 + Math.floor((sc - prevBest) / 20)) : 0, spotBonus = 0;   // better than last time on this level pays
   const earned = Math.max(0, Math.floor(sc / 11)) + stars * 4 + Math.max(0, stars - prevStars) * 10 + bestBonus + spotBonus;
   pr.coins = (pr.coins || 0) + earned;
+  const dayLine = dailyResult(sc, stars > 0);
   { const can = shopOpen().some(d => { const l = UP()[d.k] || 0; return l < d.costs.length && pr.coins >= d.costs[l]; });
     $('endCoins').hidden = !pr.coins; $('endCoins').innerHTML = `<span class="coin"></span>+${earned} coins · ${pr.coins} total${can ? ' · upgrade in the menu' : ''}`; }
   const nu = nextUnlock(), left = nu ? nu.need - levelsDone() : 0;
-  $('endChal').innerHTML = (vsHank(L) ? `<span${stars ? ' class="done"' : ''}>You ${fmt(sc)} – Hank ${fmt(RV.score)}${stars && stars < 3 ? ` · ★${'★'.repeat(stars)} at ${fmt(Math.ceil(Math.max(1, RV.score) * MARGIN[stars]) + 1)}` : !stars ? ' · beat him to go on' : ''}</span>` : '')
+  $('endChal').innerHTML = (dayLine ? `<span class="done">${dayLine}</span>` : '')
+    + (vsHank(L) && !stars ? `<span class="why">${whyLost(sc)}</span>` : vsHank(L) && stars < 3 ? `<span class="done">${'★'.repeat(stars + 1)} at ${fmt(Math.ceil(Math.max(1, RV.score) * MARGIN[stars]) + 1)}</span>` : '')
     + (bestBonus ? `<span class="done">Beat your best by ${fmt(sc - prevBest)}: +${bestBonus} coins</span>` : prevBest > 0 ? `<span>Your best here: ${fmt(prevBest)}</span>` : '') + (shopOpen().some(d => !openBefore.includes(seenKey(d))) ? `<span class="done">New in the shop: ${shopOpen().filter(d => !openBefore.includes(seenKey(d))).map(d => d.name + (tiersOpen(d) > 1 ? ' ' + tiersOpen(d) : '')).join(', ')}</span>` : nu ? `<span>Next in the shop: ${nu.d.name}${nu.tier > 1 ? ' ' + nu.tier : ''} after ${left} more level${left > 1 ? 's' : ''}</span>` : '') + (stars > prevStars ? `<span class="done">${'★'.repeat(stars - prevStars)} new: +${(stars - prevStars) * 10} coins</span>` : '')
     + (LOC.edge || LOC.water ? `<span>Lost in the water: ${G.lost}</span>` : '') + (G.eaten ? `<span>Eaten by animals: ${G.eaten}</span>` : '') + (LV.ghosts ? `<span>Ghosts scared off: ${G.ghostsScared}</span>` : '');
   saveProgress();
@@ -214,7 +217,7 @@ function endGame() {
       shots: G.shots, tBlow: r(G.tBlow), tSuck: r(G.tSuck), tCart: r(G.tCart),
       dogRuns: G.raidN, digs: G.digs, dogsChased: G.dogsChased, kidJumps: G.kidJumps, honks: G.hornsUsed,
       hankStole: G.raided, stolen: G.stolen, hankPlans: RV.active ? Object.fromEntries(Object.entries(RV.planT || {}).map(([k, v]) => [k, Math.round(v)])) : null, hankSwitches: RV.active ? RV.switches || 0 : null, hankBin: RV.active ? RV.binPts || 0 : null, hankBlocks: RV.active ? RV.blocks || 0 : null, hankRaids: RV.active ? RV.raids || 0 : null, weather: levelIdx >= 3 ? ['calm', 'breeze', 'storm'][levelIdx % 3] : 'calm', lost: G.lost, eaten: G.eaten, animalsScared: G.critScared, props: G.propHits || 0, litterBinned: G.trashBinned, litterOnTarp: G.trashOnTarp,
-      up: Object.assign({}, UP()) }); }
+      daily: G.daily ? daily.twist : null, up: Object.assign({}, UP()) }); }
   $('endLevel').textContent = `${lvlName(levelIdx)}: ${L.a[0]}`;
   $('endTitle').textContent = vsHank(L) ? (stars ? (stars === 3 ? 'Crushed Hank!' : 'You beat Hank!') : 'Hank wins') : stars ? (stars === 3 ? 'Perfect!' : 'Done!') : 'So close';
   $('endTitle').classList.toggle('fail', !stars);
@@ -253,8 +256,22 @@ function endGame() {
 }
 $('startBtn').addEventListener('click', () => playOrTravel(levelIdx));
 $('againBtn').addEventListener('click', startGame);
-$('nextBtn').addEventListener('click', () => playOrTravel(Math.min(LEVELS.length - 1, levelIdx + 1)));
-$('menuBtn').addEventListener('click', () => { if (!$('nextBtn').hidden && locOf(levelIdx + 1) === LOCI) levelIdx++; $('endScreen').hidden = true; $('hud').hidden = true; $('tools').hidden = true; renderMenu(); $('startScreen').hidden = false; });
+// pause: everything stands still until you resume; leaving the tab or app pauses by itself
+function setPause(on) {
+  if (on && (!G.playing || G.paused)) return;
+  G.paused = on; $('pauseScreen').hidden = !on; keys.clear(); spaceDown = false;
+  if (audio && audio.ctx) { if (on) audio.ctx.suspend(); else audio.ctx.resume(); }
+  if (on) $('resumeBtn').focus(); else lastT = performance.now();
+}
+$('pauseBtn').addEventListener('click', e => { e.stopPropagation(); setPause(true); });
+$('pauseBtn').addEventListener('pointerdown', e => e.stopPropagation());
+$('resumeBtn').addEventListener('click', () => setPause(false));
+$('restartBtn').addEventListener('click', () => { setPause(false); startGame(); });
+$('quitBtn').addEventListener('click', () => { setPause(false); G.playing = false; setBlowSound(false); $('rideBtn').hidden = true; ui.banner.hidden = true; $('hud').hidden = true; $('tools').hidden = true; renderMenu(); $('startScreen').hidden = false; });
+addEventListener('keydown', e => { const k = e.key.toLowerCase(); if ((k === 'escape' || k === 'p') && !e.repeat && !e.target.matches('input')) setPause(!G.paused); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
+$('nextBtn').addEventListener('click', () => (dailyEnd(false), playOrTravel(Math.min(LEVELS.length - 1, levelIdx + 1))));
+$('menuBtn').addEventListener('click', () => { dailyEnd(false); if (!$('nextBtn').hidden && locOf(levelIdx + 1) === LOCI) levelIdx++; $('endScreen').hidden = true; $('hud').hidden = true; $('tools').hidden = true; renderMenu(); $('startScreen').hidden = false; });
 
 const FLY = new Uint8Array(N), SHOT_G = 9;   // FLY: a shot leaf on its way up and over, flying like a ball until it lands
 const SRC = new Uint8Array(N), CREDIT = new Uint8Array(N), BINT = new Float32Array(N), HIT = new Uint8Array(N), RCRED = new Uint8Array(N), SW = new Uint8Array(N);   // SW: was on a tarp when the tarps were swapped   // HIT: 1 = you blew it last, 2 = Hank did   // a leaf only feeds the combo the first time it reaches the tarp
@@ -295,7 +312,7 @@ function countPile() {
     const b0 = Math.floor(G.bonus); G.bonus += fresh * (mult - 1); const extra = Math.floor(G.bonus) - b0;
     if (delta > 0 || extra > 0) {
       popText('+' + (delta + extra), PILE.x + (Math.random() - 0.5) * 2, PILE.z + (Math.random() - 0.5) * 1.5, delta + extra >= 6 ? 'big' : '');
-      plink(delta + extra); G.pulse = Math.min(1, (G.pulse || 0) + 0.25 + (delta + extra) * 0.04);
+      plink(delta + extra); bigDelivery(delta + extra); G.pulse = Math.min(1, (G.pulse || 0) + 0.25 + (delta + extra) * 0.04);
     }
     G.lastN = n;
     // reaching the goal, two stars and three stars are real moments

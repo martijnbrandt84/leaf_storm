@@ -592,7 +592,7 @@ let pileSprite, pileRing, pileObjs = [];
 {
   const pileStart = scene.children.length;
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
-  g.fillStyle = LOC.lawn === 'fairway' ? '#3d6aa6' : '#3e7a4a'; g.fillRect(0, 0, 256, 256);
+  g.fillStyle = '#2f7fd0'; g.fillRect(0, 0, 256, 256);   // your colour: bright blue, against Hank's red
   g.strokeStyle = 'rgba(255,255,255,0.07)'; g.lineWidth = 2;
   for (let i = 0; i < 256; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 256); g.stroke(); g.beginPath(); g.moveTo(0, i); g.lineTo(256, i); g.stroke(); }
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;

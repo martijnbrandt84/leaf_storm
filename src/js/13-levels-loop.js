@@ -82,6 +82,7 @@ let lastT = performance.now();
 const PERF = { t: 0, n: 0, pr: renderer.getPixelRatio() };
 function frame(now) {
   const dt = Math.max(0, Math.min(0.033, (now - lastT) / 1000)); lastT = now;
+  if (G.paused) { renderer.render(scene, camera); requestAnimationFrame(frame); return; }
   G.t += dt;
   if (G.playing) { G.timeLeft -= dt; readInput(); updatePlayer(dt); if (RIDE.on) G.tCart += dt; else if (input.suck && LV.suck) G.tSuck += dt; else if (player.blowing) G.tBlow += dt; }
   animatePlayer(dt, G.t);
@@ -96,6 +97,8 @@ function frame(now) {
   updateRival(dt);
   updateBuggy(dt, BUG); updateBuggy(dt, HBUG);
   updateRide(dt);
+  updateBigPile(); updateHankHorn(); updateRain(dt); updateMusic();
+  if (G.playing && !G.duelSaid && ROUND - G.timeLeft > 2.6) { G.duelSaid = true; const d = duelOf(levelIdx); if (d && RV.active) showBanner(d.say, null, 2.8); }
   updateGhosts(dt); updateCritters(dt); updateWater(dt); updateBall(dt); updateSnow(dt);
   if (BORDER.lvl) { BORDER.g.position.set(PILE.x, GROUND_Y, PILE.z); if (BORDER.wob > 0) { BORDER.wob = Math.max(0, BORDER.wob - dt * 3); if (BORDER.net) BORDER.net.scale.set(1 + Math.sin(G.t * 40) * 0.03 * BORDER.wob, 1, 1 + Math.cos(G.t * 40) * 0.03 * BORDER.wob); } }
   if (headLamp) headLamp.position.set(player.x + player.fx * 1.2, 2.6, player.z + player.fz * 1.2);
@@ -126,6 +129,7 @@ function frame(now) {
   updatePuffs(dt); updateAmbience(G.t);
   updateCamera(dt);
   updateTreeFade(dt);
+  updateMeMark();
   updatePileArrow();
   G.countT -= dt;
   if (G.countT <= 0) {

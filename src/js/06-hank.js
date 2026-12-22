@@ -25,6 +25,42 @@ const RV = { bag: [], banked: 0, skill: 1, nextRaid: 0, active: false, x: 0, z: 
   RV.daze = addDaze(g, 1.65, 0.9);
 }
 const _rv = { x: 0, z: 0 };
+// Hank's route planner: a 1 m grid of where he cannot walk, and a distance field from wherever he is heading (round ponds, rocks and walls)
+const NAV = { blocked: null, fields: new Map(), probe: { x: 0, z: 0 } };
+function navReset() { NAV.blocked = null; NAV.fields.clear(); }
+const navCell = (x, z) => Math.max(0, Math.min(GZ - 1, Math.floor(z + GZ / 2))) * GX + Math.max(0, Math.min(GX - 1, Math.floor(x + GX / 2)));
+function navFree(x, z) { pushOut(x, z, 0.3, NAV.probe); return Math.hypot(NAV.probe.x - x, NAV.probe.z - z) < 0.35; }
+function navGrid() {
+  if (NAV.blocked) return NAV.blocked;
+  const b = NAV.blocked = new Uint8Array(GX * GZ);
+  for (let gz = 0; gz < GZ; gz++) for (let gx = 0; gx < GX; gx++) if (!navFree(gx - GX / 2 + 0.5, gz - GZ / 2 + 0.5)) b[gz * GX + gx] = 1;
+  return b;
+}
+function navField(goal) {
+  let f = NAV.fields.get(goal); if (f) return f;
+  if (NAV.fields.size > 30) NAV.fields.clear();
+  const b = navGrid(); f = new Int16Array(GX * GZ).fill(32000); f[goal] = 0; const q = [goal];
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], cx = c % GX, cz = (c / GX) | 0;
+    for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = cx + ox, z = cz + oz; if (x < 0 || z < 0 || x >= GX || z >= GZ) continue; const n = z * GX + x; if (b[n] || f[n] <= f[c] + 1) continue; f[n] = f[c] + 1; q.push(n); }
+  }
+  NAV.fields.set(goal, f); return f;
+}
+// which way to step from (x,z) to get to (tx,tz): straight if nothing is in between, else along the field
+function navDir(x, z, tx, tz) {
+  const dx = tx - x, dz = tz - z, d = Math.hypot(dx, dz); if (d < 1.2) return null;
+  const b = navGrid(); let clear = true;
+  for (let s = 0.6; s < d - 0.8; s += 0.6) if (b[navCell(x + dx / d * s, z + dz / d * s)]) { clear = false; break; }
+  if (clear) return null;
+  const f = navField(navCell(tx, tz)), c = navCell(x, z), cx = c % GX, cz = (c / GX) | 0; let best = f[c], bx = 0, bz = 0;
+  for (let oz = -1; oz <= 1; oz++) for (let ox = -1; ox <= 1; ox++) {
+    const nx = cx + ox, nz = cz + oz; if ((!ox && !oz) || nx < 0 || nz < 0 || nx >= GX || nz >= GZ) continue;
+    if (ox && oz && (b[cz * GX + nx] || b[nz * GX + cx])) continue;   // no cutting corners
+    const v = f[nz * GX + nx]; if (v < best) { best = v; bx = nx - GX / 2 + 0.5; bz = nz - GZ / 2 + 0.5; }
+  }
+  if (best === f[c]) return null;
+  const ex = bx - x, ez = bz - z, l = Math.hypot(ex, ez) || 1; return [ex / l, ez / l];
+}
 const RIVAL_HOME = { x: RIVAL.x, z: RIVAL.z }; const RIVAL_BUILT = { x: RIVAL.x, z: RIVAL.z };
 function moveRivalTarp(x, z) { RIVAL.x = x; RIVAL.z = z; rivalGroup.position.set(x - RIVAL_BUILT.x, 0, z - RIVAL_BUILT.z); }
 function resetRivalTarp() { moveRivalTarp(RIVAL_HOME.x, RIVAL_HOME.z); }
@@ -53,6 +89,7 @@ function hankPlan(gap) {
 }
 // Hank looks for the thickest patch of leaves that is worth the walk, then gets behind it
 function pickRivalTarget() {
+  if (RV.rush > G.t) { const dx = BIG.x - RIVAL.x, dz = BIG.z - RIVAL.z, d = Math.hypot(dx, dz) || 1; parkClamp(BIG.x + dx / d * 1.2, BIG.z + dz / d * 1.2, 1.6, _rv); RV.tx = _rv.x; RV.tz = _rv.z; return; }
   let best = -1e9, bx = RIVAL.x + 4, bz = RIVAL.z - 3;
   for (let gz = 1; gz < GZ - 1; gz++) for (let gx = 1; gx < GX - 1; gx++) {
     const c = blur[gz * GX + gx]; if (c < 1) continue;
@@ -60,7 +97,7 @@ function pickRivalTarget() {
     if (dT < RIVAL.r + 0.8 || dT > 16 || Math.hypot(x - PILE.x, z - PILE.z) < PILE.r + 0.6) continue;
     if (RV.ban && G.t < RV.ban.until && Math.hypot(x - RV.ban.x, z - RV.ban.z) < 2.2) continue;
     if (!insidePark(x, z, 1.6)) continue;
-    if (RV.plan === 'guard' && dT > 8) continue;   // guarding: only short trips
+    if (RV.plan === 'guard' && dT > 8 && !RV.late) continue;   // guarding: short trips, unless he is falling behind his own schedule
     const dP = Math.hypot(x - PILE.x, z - PILE.z), snatch = RV.tactic === 'snatch' && dP < PILE.r + 5 ? 9 : 0;
     if (RV.tactic === 'snatch' && Math.hypot(x - player.x, z - player.z) < 2.5) continue;   // not right under your nose
     const sc = Math.min(c, 14) * 1.2 + snatch - Math.hypot(x - RV.x, z - RV.z) * 0.3 - dT * (snatch ? 0.15 : 0.6) + Math.random() * 1.2;
@@ -88,17 +125,17 @@ function updateRival(dt) {
   if (!G.playing || RV.stun > G.t) { RV.blowing = false; }
   else {
     // Hank plays his own round: he paces himself to his plan for this level (shown in the menu), not to your score
-    const el = ROUND - G.timeLeft, plan = RV.goal * Math.min(1, (el + 2) / ROUND), behind = (plan - RV.score) / Math.max(12, RV.goal * 0.12);
-    RV.k += (Math.max(0.6, Math.min(2.1, 1 + 0.35 * behind)) - RV.k) * damp(0.8, dt); const pw = hankPow(), k = RV.plan === 'allout' ? Math.min(RV.k * 1.2 + 0.1, 1.75 * pw) : Math.min(RV.k, 1.5 * pw), gap = G.score - RV.score;
+    const el = ROUND - G.timeLeft, plan = RV.goal * Math.min(1, (el + 2) / ROUND), behind = (plan - RV.score) / Math.max(12, RV.goal * 0.12); RV.late = behind > 0.3;
+    RV.k += (Math.max(0.55, Math.min(2.1, 1 + 0.5 * behind)) - RV.k) * damp(1.2, dt); const pw = hankPow(), k = RV.plan === 'allout' ? Math.min(RV.k * 1.2 + 0.1, 1.85 * pw) : Math.min(RV.k, 1.75 * pw), gap = G.score - RV.score;
     // what he notices about you: how often you leave your tarp, and whether you steal from his
     RV.away += ((Math.hypot(player.x - PILE.x, player.z - PILE.z) > PILE.r + 6 ? 1 : 0) - RV.away) * damp(0.08, dt);
     RV.planT[RV.plan] = (RV.planT[RV.plan] || 0) + dt;
     if (G.stolen > RV.stolenSeen) { RV.stolenSeen = G.stolen; RV.lastStolenT = G.t; }
     // you are stealing from his tarp: he drops what he is doing and comes to blow you off it
     if (G.t - RV.lastStolenT < 0.5 && RV.state !== 'defend') { RV.state = 'defend'; RV.t = 8; RV.blowing = false; if (!RV.said.defend) { RV.said.defend = 1; showBanner('Hank: "Hey! Get off my tarp!"', null, 2); } }
-    const bold = RV.plan === 'allout' || RV.plan === 'raider';
+    const sly = duelK() === 'raider' || duelK() === 'night', bold = sly || RV.plan === 'allout' || RV.plan === 'raider';
     if (RV.state === 'seek' && locOf(levelIdx) >= 1 && (bold ? gap > 0 : gap > 30 && behind > 0) && G.t > RV.nextRaid && Math.hypot(player.x - PILE.x, player.z - PILE.z) > 6 && Math.hypot(PILE.x - RIVAL.x, PILE.z - RIVAL.z) < 24 && G.timeLeft > 10) {
-      RV.state = 'raid'; RV.t = 0; RV.raids++; RV.nextRaid = G.t + (bold ? 15 : 25); showBanner('Hank is stealing from your tarp!', null, 2.4);
+      RV.state = 'raid'; RV.t = 0; RV.raids++; RV.nextRaid = G.t + (sly ? 11 : bold ? 15 : 25); showBanner('Hank is stealing from your tarp!', null, 2.4);
     }
     if (RV.state === 'seek') {
       RV.blowing = false;
@@ -121,7 +158,7 @@ function updateRival(dt) {
       if (d < 0.7) {
         const dh = Math.hypot(RIVAL.x - RV.x, RIVAL.z - RV.z);
         // far from his tarp and not ahead of his plan: out comes the backpack vacuum
-        if (dh > 4.5 && behind > -0.5) { RV.state = 'vac'; RV.t = 2.8; RV.cap = Math.round(90 + 50 * Math.max(0, Math.min(1.5, behind))); }
+        if ((dh > 4.5 && behind > -0.5) || (dh > RIVAL.r + 0.6 && (behind > 0.3 || RV.bag.length))) { RV.state = 'vac'; RV.t = 2.8; RV.cap = Math.round(90 + 60 * Math.max(0, Math.min(2, behind))); }
         else { RV.state = 'push'; RV.t = dh / (2.1 * k) + 1.2; RV.empty = 0; }
       }
       else { sp = 3.6 * k; dirx = dx / d; dirz = dz / d; }
@@ -141,10 +178,15 @@ function updateRival(dt) {
       for (let i = 0; i < N; i += 2) {
         if (ST[i] !== 2) continue; const i3 = i * 3, dx = P[i3] - RV.x, dz = P[i3 + 2] - RV.z; if (dx * dx + dz * dz > R2) continue;
         if ((P[i3] - PILE.x) ** 2 + (P[i3 + 2] - PILE.z) ** 2 < pr2) continue;
+        if ((P[i3] - RIVAL.x) ** 2 + (P[i3 + 2] - RIVAL.z) ** 2 < (RIVAL.r + 0.4) ** 2) continue;   // his own pile is done
         cx += dx; cz += dz; cn++;
       }
       if (cn) { const l = Math.hypot(cx, cz); if (l > 0.2) { sp = l > 1.2 ? 1.4 : 0.7; dirx = cx / l; dirz = cz / l; } else { sp = 0.7; dirx = RV.fx; dirz = RV.fz; } }   // in the middle of a patch: keep sweeping forward
-      if (RV.bag.length >= RV.cap || RV.t <= 0 || (!cn && RV.t < 2.2)) { if (RV.bag.length >= 6) { RV.state = 'haul'; RV.t = 0; RV.haulTo = ''; } else { RV.state = 'seek'; RV.retarget = 0; } }
+      if (RV.bag.length >= RV.cap || RV.t <= 0 || (!cn && RV.t < 2.2)) {
+        // not worth the walk home yet: hop on to the next patch with what he has
+        if (RV.bag.length >= 35 || (RV.bag.length >= 6 && ++RV.hops >= 2)) { RV.state = 'haul'; RV.t = 0; RV.haulTo = ''; RV.hops = 0; }
+        else { RV.ban = { x: RV.x, z: RV.z, until: G.t + 4 }; RV.state = 'seek'; RV.retarget = 0; }
+      }
     } else if (RV.state === 'defend') {
       // he walks up to you and blows you off his tarp; meanwhile his own work waits
       const dx = player.x - RV.x, dz = player.z - RV.z, d = Math.hypot(dx, dz) || 1, onHis = Math.hypot(player.x - RIVAL.x, player.z - RIVAL.z) < RIVAL.r + 2.5;
@@ -211,6 +253,9 @@ function updateRival(dt) {
       }
       }
     }
+    // long walks follow the planned route
+    if (sp > 1) { const goal = RV.state === 'seek' ? [RV.tx, RV.tz] : RV.state === 'haul' ? [RIVAL.x, RIVAL.z] : RV.state === 'raid' ? [PILE.x, PILE.z] : null;
+      const nd = goal && navDir(RV.x, RV.z, goal[0], goal[1]); if (nd) { dirx = nd[0]; dirz = nd[1]; RV.haulD = undefined; RV.progD = 1e9; } }
     // walls and benches block Hank too: if he gets nowhere, he steps around it
     if (RV.det && G.t < RV.det.until && sp > 0) { const dx = RV.det.x - RV.x, dz = RV.det.z - RV.z, d = Math.hypot(dx, dz); if (d > 0.4) { dirx = dx / d; dirz = dz / d; sp = Math.max(sp, 3); } else RV.det = null; }
     if (sp > 1 && G.t - RV.chkT > 0.8) {
@@ -225,6 +270,7 @@ function updateRival(dt) {
       RV.chkT = G.t; RV.chkX = RV.x; RV.chkZ = RV.z;
     } else if (sp <= 1) RV.chkT = 0;
   }
+  { const quick = (duelK() === 'boots' ? 1.3 : duelK() === 'night' ? 1.15 : 1) * (dailyTwist() === 'fast' ? 1.2 : 1); sp *= quick; }
   RV.vx += (dirx * sp - RV.vx) * damp(8, dt); RV.vz += (dirz * sp - RV.vz) * damp(8, dt);
   pushOut(RV.x + RV.vx * dt, RV.z + RV.vz * dt, 0.3, _rv); RV.x = _rv.x; RV.z = _rv.z;
   if (sp > 0) RV.yaw += wrapAng(Math.atan2(dirx, dirz) - RV.yaw) * damp(9, dt);

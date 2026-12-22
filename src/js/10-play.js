@@ -22,9 +22,9 @@ function updatePlayer(dt) {
   input.cancelS = false; player.wasSuck = sp;
   player.aiming = input.sling && bagN() > 0;
   const sucking = input.suck && LV.suck && !input.sling;
-  const blowNow = press && !sucking && !player.aiming && !(G.t - pressT < TAP && LV.horn);
+  const blowNow = press && G.t >= (player.dizzy || 0) && !sucking && !player.aiming && !(G.t - pressT < TAP && LV.horn);
   const turbo = blowNow;
-  const maxSpeed = (sucking ? 4.4 : player.aiming ? 3.8 : 5) * SPEED_K;
+  const dizzy = G.t < (player.dizzy || 0), maxSpeed = (sucking ? 4.4 : player.aiming ? 3.8 : 5) * SPEED_K * (dizzy ? 0.2 : 1);
   player.suck = sucking;
   const im = Math.hypot(input.mx, input.mz), moving = im > 0.15;
   const tx = input.mx * maxSpeed, tz = input.mz * maxSpeed, accel = LOC.ice ? (moving ? 3 + 2 * (UP().shoes || 0) : 0.8 + 2.2 * (UP().shoes || 0)) : moving ? 12 : 14;
@@ -103,9 +103,9 @@ function updateWind(dt) {
     if (g.warn && G.t >= g.next) { g.warn = false; g.active = true; g.t = 0; G.gusts++; }
   }
   if (g.active) {
-    g.t += dt; const m = Math.sin(Math.PI * Math.min(1, g.t / g.dur)) * g.peak * (LOC.edge ? 0.55 : 1);
+    g.t += dt; const m = Math.sin(Math.PI * Math.min(1, g.t / g.dur)) * (g.peak + (STORM ? 1.2 : 0)) * (LOC.edge ? 0.55 : 1);
     wx += g.dx * m; wz += g.dz * m;
-    if (g.t >= g.dur) { g.active = false; g.next = G.t + (LV.gust > 1 ? 10 : 15) + Math.random() * 8; g.peak = Math.min(LV.gust > 1 ? 6.8 : 5.8, g.peak + 0.3); }
+    if (g.t >= g.dur) { g.active = false; g.next = G.t + (LV.gust > 1 || STORM ? 10 : 15) + Math.random() * 8; g.peak = Math.min(LV.gust > 1 ? 6.8 : 5.8, g.peak + 0.3); }
   }
   G.wind.x = wx; G.wind.z = wz;
 }
@@ -206,8 +206,11 @@ hornRing.rotation.x = -Math.PI / 2; hornRing.visible = false; hornRing.renderOrd
 const hornRange = new THREE.Group(); hornRange.visible = false; scene.add(hornRange);
 const hrMat = new THREE.MeshBasicMaterial({ color: 0xffd21f, transparent: true, opacity: 0.55, depthWrite: false });
 for (let i = 0; i < 36; i++) { const m = new THREE.Mesh(new THREE.RingGeometry(HORN_R - 0.12, HORN_R, 4, 1, i / 36 * Math.PI * 2, Math.PI * 2 / 36 * 0.55), hrMat); m.rotation.x = -Math.PI / 2; m.renderOrder = 3; m.userData.noOutline = true; hornRange.add(m); }
+const hankWorthIt = () => RV.active && RV.stun <= G.t && (RV.bag.length >= 30 || RV.state === 'raid');
+const hankHonkable = () => RV.active && RV.stun <= G.t && (RV.bag.length >= 8 || RV.state === 'raid' || RV.state === 'defend') && Math.hypot(RV.x - player.x, RV.z - player.z) < HORN_R;
 function threatInfo() {
   let any = false, inR = false;
+  if (hankWorthIt()) { any = true; if (hankHonkable()) inR = true; if (!G.loadSaid && G.horns > 0 && inR && ui.banner.hidden) { G.loadSaid = true; showBanner('Honk at Hank and he drops his load!', null, 2.6); } }
   for (const d of dogs) if (d.active && (d.state === 'toPile' || d.state === 'dig')) { any = true; if (Math.hypot(d.x - player.x, d.z - player.z) < HORN_R) inR = true; }
   for (const c of critters) if (critBusy(c) && c.target === 'me') { any = true; if (Math.hypot(c.x - player.x, c.z - player.z) < HORN_R) inR = true; }
   for (const c of kids) if (c.state === 'run' || c.state === 'play' || c.state === 'jump') { any = true; if (Math.hypot(c.x - player.x, c.z - player.z) < HORN_R) inR = true; }
@@ -219,7 +222,8 @@ function horn() {
   const anyone = dogs.some(d => d.active && Math.hypot(d.x - player.x, d.z - player.z) < HORN_R) || kids.some(c => c.state !== 'off' && Math.hypot(c.x - player.x, c.z - player.z) < HORN_R)
     || joggers.some(j => j.active && Math.hypot(j.x - player.x, j.z - player.z) < HORN_R);
   const ghostNear = ghosts.some(gh => (gh.state === 'float' || gh.state === 'boo') && Math.hypot(gh.x - player.x, gh.z - player.z) < HORN_R) || critters.some(c => critBusy(c) && Math.hypot(c.x - player.x, c.z - player.z) < HORN_R);
-  if (!anyone && !ghostNear) { showBanner('Nobody in the circle: honk saved', null, 1.8); return; }
+  const hankNear = hankHonkable();
+  if (!anyone && !ghostNear && !hankNear) { showBanner('Nobody in the circle: honk saved', null, 1.8); return; }
   G.horns--; G.hornsUsed++; G.hornReady = G.t + HORN_CD; hornSound(); buzz(50);
   hornRing.position.set(player.x, GROUND_Y + 0.08, player.z); hornRing.visible = true; hornRing.userData.t0 = G.t;
   let n = 0, seen = 0; const until = G.t + DAZE, near = (x, z) => Math.hypot(x - player.x, z - player.z) < HORN_R;
@@ -239,6 +243,7 @@ function horn() {
   for (const j of joggers) if (j.active && near(j.x, j.z)) { j.stun = until; seen++; popText('!', j.x, j.z, 'big'); }
   for (const gh of ghosts) if ((gh.state === 'float' || gh.state === 'boo') && near(gh.x, gh.z)) { scareGhost(gh); seen++; }
   for (const c of critters) if (critBusy(c) && near(c.x, c.z)) { if (scareCritter(c)) n++; seen++; }
+  if (hankNear) { const had = RV.bag.length; dropRivalBag(); RV.state = 'seek'; RV.blowing = false; RV.retarget = 0; RV.stun = G.t + 3; popText('!', RV.x, RV.z, 'big'); showBanner(had >= 8 ? 'Hoooonk! Hank dropped his load!' : 'Hoooonk! Hank is stunned!', null, 2.2); return; }
   showBanner(n ? `Hoooonk! ${seen} frozen for ${DAZE} s, +${n * 5}` : `Hoooonk! ${seen} frozen for ${DAZE} s`, null, 2);
 }
 function hornSound() {
@@ -527,13 +532,13 @@ function updateLeaves(dt) {
     else if (!G.playing) { const i = (Math.random() * N) | 0; if (ST[i] === 2) dropFromTree(i); }
   }
   const blowing = G.playing && player.blowing, turbo = blowing && player.turbo;
-  const bR = turbo ? TURBO_R : BLOW_R, bCos = turbo ? TURBO_COS : BLOW_COS, bF = (turbo ? TURBO_F : BLOW_F) * (LOC.blowK || 1);
+  const bR = turbo ? TURBO_R : BLOW_R, bCos = turbo ? TURBO_COS : BLOW_COS, bF = (turbo ? TURBO_F : BLOW_F) * (LOC.blowK || 1) * (RAIN ? 0.7 : 1);
   const fx = player.fx, fz = player.fz;
   _nz.copy(rig.nozzleLocal); rig.body.localToWorld(_nz);
   const nx = _nz.x, nz = _nz.z, ny = _nz.y;
   if (blowing) { for (const d of dogs) if (d.active) blowAtDog(d, player.x, player.z, fx, fz, bR, bCos); blowAtKids(player.x, player.z, fx, fz, bR, bCos); blowAtGhosts(player.x, player.z, fx, fz, bR, bCos); blowAtCritters(player.x, player.z, fx, fz, bR, bCos); }
   const sucking = G.playing && player.suck && bag.length < BAG_MAX, SR2 = SUCK_R * SUCK_R;
-  suckBudget = sucking ? Math.min(4, suckBudget + SUCK_RATE * dt) : 0;
+  suckBudget = sucking ? Math.min(4, suckBudget + SUCK_RATE * (RAIN ? 1.4 : 1) * dt) : 0;
   stealBudget = sucking ? Math.min(1.5, stealBudget + SUCK_RATE / 3 * dt) : 0;   // off Hank's tarp: a third of the speed   // the bag only swallows so many leaves per second
   updateAir(dt, blowing, nx, ny, nz, fx, fz, turbo, sucking); updateStreaks();
   setBlowSound(blowing || sucking, turbo, sucking ? 0.01 + bag.length / BAG_MAX : 0);
@@ -577,7 +582,7 @@ function updateLeaves(dt) {
   if (RV.active && RV.state === 'seek' && RV.stun <= G.t) kickers.push(RV);
   updateTrash(dt, blowing, nx, ny, nz, fx, fz, bR, bCos, bF, sucking);
   const rvS = RV.active && RV.suck && G.playing && RV.bag.length < (RV.cap || 0), rsx = RV.x + RV.fx * 0.8, rsz = RV.z + RV.fz * 0.8, RS2 = RV_SUCK_R * RV_SUCK_R, RS_COS = Math.cos(0.75);
-  const rvB = RV.active && RV.blowing && G.playing, rnx = RV.x + RV.fx * 0.6, rnz = RV.z + RV.fz * 0.6, rfx = RV.fx, rfz = RV.fz, RV_R = 6.4, RV_COS = Math.cos(0.58), RV_F = 42 * (RV.k || 1) * (LOC.blowK || 1), RR2 = RIVAL.r * RIVAL.r * 0.85, SAFE_R = (RIVAL.r + 0.3) ** 2, SAFE_P = (PILE.r + 0.3) ** 2;
+  const rvB = RV.active && RV.blowing && G.playing, rnx = RV.x + RV.fx * 0.6, rnz = RV.z + RV.fz * 0.6, rfx = RV.fx, rfz = RV.fz, big = duelK() === 'blower', RV_R = big ? 7.6 : 6.4, RV_COS = Math.cos(big ? 0.68 : 0.58), RV_F = 42 * (RV.k || 1) * (LOC.blowK || 1) * (big ? 1.3 : 1) * (RAIN ? 0.8 : 1), RR2 = RIVAL.r * RIVAL.r * 0.85, SAFE_R = (RIVAL.r + 0.3) ** 2, SAFE_P = (PILE.r + 0.3) ** 2;
   for (const c of kids) if (c.g.visible && c.jy < 0.4) kickers.push(c);
   for (const gh of ghosts) if (gh.state === 'float' || gh.state === 'boo') kickers.push(gh);
   if (BALL.on && Math.hypot(BALL.vx, BALL.vz) > 1) kickers.push(BALL);
@@ -627,7 +632,7 @@ function updateLeaves(dt) {
         }
       }
     }
-    if (rvS && py < 2.5 && pd2 > PR2) {   // Hank's vacuum (never from your tarp)
+    if (rvS && py < 2.5 && pd2 > PR2 && rd2 >= SAFE_R) {   // Hank's vacuum (never from your tarp, and never off his own)
       const dx = rsx - px, dz = rsz - pz, d2 = dx * dx + dz * dz;
       if (d2 < RS2) {
         const d = Math.sqrt(d2) + 1e-3;
@@ -711,7 +716,7 @@ function updateLeaves(dt) {
       vx *= expG; vz *= expG;
       if (onTarp) { vx *= expG; vz *= expG; }
       if (wm > 2.6) {
-        const shelter = (onTarp ? 0.55 : 1) / (1 + dens * 0.06);
+        const shelter = (onTarp ? (STORM && !(BORDER.lvl && pd2 < PR2) ? 0.9 : 0.55) : 1) / (1 + dens * 0.06);
         if (Math.random() < (wm - 2.6) * 0.22 * dt * shelter) { st = 1; vy = 1 + Math.random() * 1.6; vx += wx * 0.4; vz += wz * 0.4; disturbed = true; }
         else { vx += wx * 0.25 * dt * shelter; vz += wz * 0.25 * dt * shelter; }
       }
@@ -789,7 +794,7 @@ function updateCamera(dt) {
     const a = G.t * 0.07;
     camera.position.set(Math.sin(a) * 24, 30, Math.cos(a) * 19); camera.lookAt(0, 4, 0); return;
   }
-  const dist = (innerWidth < innerHeight ? 1.4 : 1) * (window.__camZoom || 1);   // __camZoom: test-only overview
+  const dist = (innerWidth < innerHeight ? 1.25 : 0.9) * (window.__camZoom || 1);   // __camZoom: test-only overview
   const tx = THREE.MathUtils.clamp(player.x + player.vx * 0.25, -PA + 6, PA - 6), tz = THREE.MathUtils.clamp(player.z + player.vz * 0.25, -PB + 3, PB - 2);
   const k = damp(4, dt);
   camTarget.x += (tx - camTarget.x) * k; camTarget.z += (tz - 1.5 - camTarget.z) * k;
@@ -797,10 +802,19 @@ function updateCamera(dt) {
   camera.position.lerp(camPos, damp(10, dt)); camera.lookAt(camTarget);
   if (G.shake > 0.002) { const a = G.shake; camera.position.x += (Math.random() - 0.5) * a; camera.position.y += (Math.random() - 0.5) * a; G.shake *= Math.exp(-dt * 9); }
 }
+// a small blue pointer over your head, drawn on top of everything, so you never lose yourself behind a trunk or a crowd
+const meMark = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.36, 4), new THREE.MeshBasicMaterial({ color: 0x2f7fd0, depthTest: false, transparent: true }));
+meMark.rotation.x = Math.PI; meMark.renderOrder = 11; meMark.visible = false; meMark.userData.noOutline = true;
+const meMarkEdge = new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.48, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }));
+meMarkEdge.renderOrder = 10; meMarkEdge.position.y = -0.02; meMarkEdge.userData.noOutline = true; meMark.add(meMarkEdge); scene.add(meMark);
+function updateMeMark() { meMark.visible = G.playing; meMark.position.set(player.x, 2.35 + Math.sin(G.t * 4) * 0.08, player.z); meMark.rotation.y = G.t * 1.5; }
 function updateTreeFade(dt) {
   for (const t of trees) {
     let target = 1;
-    if (G.playing) { const dz = t.z - player.z, dx = Math.abs(t.x - player.x); if (dz > -1.5 && dz < 15 && dx < 4) target = 0.13; }
+    if (G.playing) {
+      const hides = (o, far, side) => { const dz = t.z - o.z; return dz > -1.5 && dz < far && Math.abs(t.x - o.x) < side; };   // a crown between the camera and this spot
+      if (hides(player, 15, 4) || hides(PILE, 11, PILE.r + 1.5) || (RV.active && hides(RIVAL, 11, RIVAL.r + 1))) target = 0.13;
+    }
     t.fade += (target - t.fade) * damp(6, dt);
     for (const m of t.mats) { m.opacity = t.fade; m.depthWrite = t.fade > 0.95; const om = outlineCache.get(m); if (om) { om.opacity = t.fade; om.visible = t.fade > 0.85; } }   // no dark outline blobs while a crown is see-through
   }

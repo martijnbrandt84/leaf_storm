@@ -15,7 +15,7 @@
 <div id="game"></div>
 
 <div class="hud" id="hud" hidden>
-  <div class="chip time" id="timeChip"><span class="val" id="time">1:00</span><span class="left" id="leftN" hidden></span></div>
+  <div class="lcol"><div class="chip time" id="timeChip"><span class="val" id="time">1:00</span><span class="left" id="leftN" hidden></span></div><button class="pausebtn" id="pauseBtn" type="button" aria-label="Pause"><i></i><i></i></button></div>
   <div class="chip score"><span class="lbl" id="scoreLbl">On the pile</span><span class="sv"><span class="val" id="score">0</span><span class="of" id="goalChip">/<span id="goal">0</span></span></span><span class="cbar"><i id="comboFill"></i></span><span class="vs" id="vsHank" hidden><span class="race"><span class="rbar"><i id="raceMe"></i><i id="raceHank"></i></span><span class="rh">Hank <b id="hankN">0</b></span></span><span class="rstat" id="raceStat"><span id="raceTxt">Beat Hank!</span></span><i id="hankDo" hidden></i></span></div>
   <div class="tools" id="tools" hidden>
     <div class="tool" id="suckBtn"><span class="lbl" id="bagLbl">Bag</span><span class="bar"><i id="bagFill"></i></span><span class="key" id="suckKey"></span></div>
@@ -39,7 +39,7 @@
       <span class="newloc" id="newLoc" hidden></span>
       <p id="intro"></p>
       <div class="lvlinfo" id="lvlInfo"></div>
-      <div class="startrow"><button class="btn" id="startBtn" type="button">Start</button><button class="btn ghost shop" id="shopBtn" type="button" hidden><span class="coin"></span><span id="coinN">0</span></button></div>
+      <div class="startrow"><button class="btn" id="startBtn" type="button">Start</button><button class="btn ghost" id="dailyBtn" type="button" hidden>Daily</button><button class="btn ghost shop" id="shopBtn" type="button" hidden><span class="coin"></span><span id="coinN">0</span></button></div>
       <details class="help"><summary>Controls</summary><div class="keys" id="keysDesktop"><b>WASD</b>: walk · <b>hold left mouse</b>: blow · <b>quick click</b>: honk<br><b>hold E</b>: suck · <b>right mouse, let go</b>: shoot</div><div class="keys" id="keysTouch" hidden><b>left thumb</b>: walk · <b>hold right thumb</b>: blow · <b>quick tap</b>: honk<br><b>hold suck</b>: suck · <b>drag from suck, let go</b>: shoot</div></details>
     </div>
     <div class="col b">
@@ -53,6 +53,15 @@
   <div class="card shopcard">
     <div class="shophead"><h2>Upgrades</h2><span class="coins"><span class="coin"></span><span id="shopCoins">0</span></span><button class="btn ghost" id="shopBack" type="button">Back</button></div>
     <div class="ups" id="ups"></div>
+  </div>
+</div>
+
+<div class="overlay" id="pauseScreen" hidden>
+  <div class="card pausecard">
+    <h2>Paused</h2>
+    <button class="btn" id="resumeBtn" type="button">Resume</button>
+    <button class="btn ghost" id="musicBtn" type="button">Music: on</button>
+    <div class="btnrow"><button class="btn ghost" id="restartBtn" type="button">Restart</button><button class="btn ghost" id="quitBtn" type="button">Menu</button></div>
   </div>
 </div>
 

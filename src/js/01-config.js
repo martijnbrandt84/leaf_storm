@@ -204,7 +204,7 @@ const r10 = v => Math.round(v / 10) * 10;
 const leavesOf = L => L.start + 390 * L.drop;
 const easeOf = L => [0.6, 0.75, 0.9][LEVELS.indexOf(L)] || 1;
 // how well Hank copes with each place (measured): water, roof edges and litter cost him leaves too
-const HANK_LOC = [1, 1.12, 0.74, 1.19, 0.8, 0.77, 0.75, 0.8, 0.7, 0.74].filter((_, i) => KEEP.includes(i));
+const HANK_LOC = [1, 1.12, 0.74, 1.19, 0.8, 0.7, 0.75, 0.8, 0.7, 0.8].filter((_, i) => KEEP.includes(i));
 const hankGoal = (L = LV) => { const i = Math.max(0, LEVELS.indexOf(L)); return r10(leavesOf(L) * easeOf(L) * (0.51 + 0.005 * (L.oi ?? i)) * HANK_LOC[locOf(i)]); };   // Hank gets a little better every level   // Hank gets a little better every level
 // how far Hank can push himself: a little more in every world, and more in a world's second level and finale
 const hankPow = () => 1 + 0.035 * Math.max(0, locOf(LEVELS[levelIdx].oi) - 1) + [0, 0.06, 0.12][levelIdx % 3];

@@ -401,3 +401,157 @@ function updateLoose(dt, blowing, nx, nz, fx, fz, bR, bCos, bF, kickers) {
   }
 }
 
+
+// ---------- each place has its own rule, and every third level is a duel with one trick of Hank's ----------
+const STORM = LOCI === 1, RAIN = LOCI === 2;
+const DUELS = [null,
+  { k: 'honk', text: 'he honks back', say: 'Duel! Hank brought his own horn' },
+  { k: 'boots', text: 'he has turbo boots', say: 'Duel! Hank is wearing turbo boots' },
+  { k: 'blower', text: 'he has a bigger blower', say: 'Duel! Hank brought the big blower' },
+  { k: 'raider', text: 'he keeps raiding your tarp', say: 'Duel! Hank is after your tarp' },
+  { k: 'night', text: 'he is quick in the dark and raids your tarp', say: 'Duel! Hank knows this graveyard' }];
+const duelOf = i => i % 3 === 2 && locOf(i) >= 1 ? DUELS[locOf(i)] : null;
+const duelK = () => { const d = duelOf(levelIdx); return d ? d.k : ''; };
+const ruleLine = i => { const l = locOf(i), d = duelOf(i), rule = l === 1 ? 'Storm: gusts clear open tarps' : l === 2 ? 'Rain: wet leaves blow badly, suck them up' : ''; return [rule, d ? `Duel: ${d.text}` : ''].filter(Boolean).join(' · '); };
+
+// Hank's horn (duel): if you are close to him or to your own tarp while he raids it, he honks you dizzy
+function updateHankHorn() {
+  if (!G.playing || duelK() !== 'honk' || !RV.active || RV.stun > G.t || G.t < (RV.honkT || 8)) return;
+  if (Math.hypot(player.x - RV.x, player.z - RV.z) > 4) return;
+  RV.honkT = G.t + 14; player.dizzy = G.t + 1.6; hornSound(); buzz(60); popText('!', player.x, player.z, 'bad'); showBanner('Hank honked at you!', null, 1.8);
+}
+
+// half way through, a big pile comes down in the middle: you and Hank both want it
+const BIG_AT = 25, BIG = { x: 0, z: 0, warned: false, done: false, until: 0 };
+const bigMark = new THREE.Mesh(new THREE.RingGeometry(2.3, 2.75, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }));
+bigMark.rotation.x = -Math.PI / 2; bigMark.visible = false; bigMark.renderOrder = 4; bigMark.userData.noOutline = true; scene.add(bigMark);
+function bigSpot() {
+  for (let r = 0; r < 10; r += 0.8) for (let a = 0; a < 6.28; a += 0.7) {
+    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (Math.hypot(x - PILE.x, z - PILE.z) < PILE.r + 3 || Math.hypot(x - RIVAL.x, z - RIVAL.z) < RIVAL.r + 3) continue;
+    if (!insidePark(x, z, 2.5) || (WATER && WATER.inWater(x, z)) || !navFree(x, z) || !navFree(x + 1.5, z) || !navFree(x - 1.5, z)) continue;
+    return [x, z];
+  }
+  return [0, 0];
+}
+function resetBigPile() { BIG.warned = BIG.done = false; BIG.until = 0; bigMark.visible = false; }
+function dropBigPile() {
+  let left = 130;
+  const place = i => { const a = Math.random() * 6.28, r = Math.sqrt(Math.random()) * 1.9; P[i * 3] = BIG.x + Math.cos(a) * r; P[i * 3 + 1] = GROUND_Y + 2.5 + Math.random() * 5; P[i * 3 + 2] = BIG.z + Math.sin(a) * r; V[i * 3] = V[i * 3 + 2] = 0; V[i * 3 + 1] = -1; ST[i] = 1; SETTLED[i] = 0; HIT[i] = 0; left--; };
+  while (left > 0 && reservePtr < N) place(reservePtr++);
+  // the trees are bare: take far-off leaves instead (never off a tarp)
+  for (let i = 0; i < N && left > 0; i++) if (ST[i] === 2 && Math.hypot(P[i * 3] - BIG.x, P[i * 3 + 2] - BIG.z) > 9 && Math.hypot(P[i * 3] - PILE.x, P[i * 3 + 2] - PILE.z) > PILE.r + 1 && Math.hypot(P[i * 3] - RIVAL.x, P[i * 3 + 2] - RIVAL.z) > RIVAL.r + 1) place(i);
+}
+function updateBigPile() {
+  if (!G.playing || !RV.active) { bigMark.visible = false; return; }
+  const el = ROUND - G.timeLeft;
+  if (!BIG.warned && el >= BIG_AT - 3) { BIG.warned = true; [BIG.x, BIG.z] = bigSpot(); BIG.until = G.t + 9; bigMark.position.set(BIG.x, GROUND_Y + 0.08, BIG.z); showBanner('A big pile is coming! Get there first', null, 2.6); if (audio) jingle([4, 4, 9], 0.14, 0.06); }
+  if (BIG.warned && !BIG.done && el >= BIG_AT) { BIG.done = true; dropBigPile(); RV.rush = G.t + 7; RV.retarget = 0; if (RV.state === 'push') { RV.state = 'seek'; RV.blowing = false; } G.shake = Math.max(G.shake || 0, 0.15); thunk(); }
+  bigMark.visible = BIG.warned && G.t < BIG.until; if (bigMark.visible) bigMark.scale.setScalar(1 + Math.sin(G.t * 8) * 0.07);
+}
+
+// rain: short falling streaks around the camera
+let rain = null;
+if (RAIN) {
+  const n = 420, pos = new Float32Array(n * 6);
+  for (let i = 0; i < n; i++) { const x = (Math.random() - 0.5) * 46, y = Math.random() * 16, z = (Math.random() - 0.5) * 40; pos.set([x, y, z, x + 0.08, y + 0.55, z], i * 6); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0xcfe6ff, transparent: true, opacity: 0.4, depthWrite: false })); rain.frustumCulled = false; rain.userData.noOutline = true; scene.add(rain);
+}
+function updateRain(dt) {
+  if (!rain) return; const a = rain.geometry.attributes.position, p = a.array;
+  for (let i = 0; i < p.length; i += 6) { p[i + 1] -= dt * 13; p[i + 4] -= dt * 13; if (p[i + 1] < 0) { const x = camTarget.x + (Math.random() - 0.5) * 46, z = camTarget.z + (Math.random() - 0.5) * 40, y = 14 + Math.random() * 3; p.set([x, y, z, x + 0.08, y + 0.55, z], i); } }
+  a.needsUpdate = true;
+}
+
+// ---------- music: a soft little tune that picks up speed in the last 15 seconds ----------
+const MUSIC_KEY = 'leafstorm-music';
+let musicOn = true; try { musicOn = localStorage.getItem(MUSIC_KEY) !== 'off'; } catch (e) { }
+const BASS = [0, 0, 5, 5, 3, 3, 7, 5], TUNE = [0, null, 7, 4, null, 9, 7, null, 4, null, 2, 4, null, 7, null, null, 5, null, 9, 12, null, 9, 7, null, 4, null, 7, 2, null, 0, null, null];
+const MUS = { next: 0, step: 0 };
+function tone(f, t, vol, len, type) {
+  const ctx = audio.ctx, o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+  o.connect(g).connect(audio.out); o.start(t); o.stop(t + len + 0.05);
+}
+function updateMusic() {
+  if (!audio || !musicOn || !G.playing || G.paused) { MUS.next = 0; return; }
+  const now = audio.ctx.currentTime, hurry = G.timeLeft <= FINALE, beat = 60 / (hurry ? 138 : 98) / 2;
+  if (MUS.next < now) { MUS.next = now + 0.05; MUS.step = 0; }
+  while (MUS.next < now + 0.3) {
+    const s = MUS.step++, t = MUS.next, semi = n => 261.63 * Math.pow(2, n / 12), note = TUNE[s % TUNE.length];
+    if (s % 2 === 0) tone(semi(BASS[(s >> 2) % BASS.length] - 12), t, hurry ? 0.04 : 0.03, beat * 1.7, 'triangle');
+    if (note !== null) tone(semi(note), t, 0.018, beat * 2.2, 'sine');
+    if (hurry && s % 2) tone(semi(24), t, 0.006, 0.05, 'square');
+    MUS.next += beat;
+  }
+}
+const musicLabel = () => { $('musicBtn').textContent = `Music: ${musicOn ? 'on' : 'off'}`; };
+$('musicBtn').addEventListener('click', () => { musicOn = !musicOn; try { localStorage.setItem(MUSIC_KEY, musicOn ? 'on' : 'off'); } catch (e) { } musicLabel(); });
+musicLabel();
+
+// ---------- a big delivery: a soft woosh and a rising tone ----------
+const LOAD = { n: 0, t: -9, said: -9 };
+function bigDelivery(n) {
+  if (G.t - LOAD.t > 0.7) LOAD.n = 0;
+  LOAD.n += n; LOAD.t = G.t;
+  if (LOAD.n < 25 || G.t - LOAD.said < 4 || !audio) return;
+  LOAD.said = G.t;
+  const ctx = audio.ctx, t = ctx.currentTime, src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+  src.buffer = audio.rs.buffer; f.type = 'bandpass'; f.Q.value = 0.8; f.frequency.setValueAtTime(400, t); f.frequency.exponentialRampToValueAtTime(3200, t + 0.45);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 0.15); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
+  src.connect(f).connect(g).connect(audio.out); src.start(t); src.stop(t + 0.65);
+  [0, 4, 7, 12].forEach((s, k) => tone(523.25 * Math.pow(2, s / 12), t + 0.08 + k * 0.07, 0.035, 0.25, 'sine'));
+  popText('Big load!', PILE.x, PILE.z - 1.4, 'bonus');
+}
+
+// ---------- the daily challenge: one level with a twist, a new one every day, and your own score to beat ----------
+const DAILY_KEY = 'leafstorm-daily', DAILY_COINS = 50;
+const TWISTS = [{ k: 'quiet', text: 'No honking today' }, { k: 'fast', text: 'Hank had a big breakfast: he is faster' }, { k: 'gusty', text: 'A very windy day' }];
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
+let daily = {}; try { daily = JSON.parse(localStorage.getItem(DAILY_KEY) || '{}') || {}; } catch (e) { }
+const saveDaily = () => { try { localStorage.setItem(DAILY_KEY, JSON.stringify(daily)); } catch (e) { } };
+function dailyToday() {
+  if (daily.day !== today() || daily.lvl < 0) {   // (a new player has no level with Hank yet: look again later)
+    let h = 0; for (const c of today()) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    const open = LEVELS.map((_, i) => i).filter(i => unlocked(season, i) && LEVELS[i].rival);
+    daily = { day: today(), lvl: open.length ? open[h % open.length] : -1, twist: TWISTS[(h >>> 5) % TWISTS.length].k, best: 0, won: false, streak: daily.streak || 0, lastWin: daily.lastWin || '', go: false };
+    saveDaily();
+  }
+  return daily;
+}
+const dailyOn = () => daily.go && daily.day === today() && daily.lvl === levelIdx;
+const dailyTwist = () => G.daily ? daily.twist : '';
+const dailyEnd = go => { if (daily.go !== go) { daily.go = go; saveDaily(); } };
+function dailyMenu() {
+  const d = dailyToday(), b = $('dailyBtn');
+  b.hidden = d.lvl < 0; b.innerHTML = d.won ? 'Daily ✓' : 'Daily';
+  b.setAttribute('aria-label', `Daily challenge${d.won ? ', done' : ''}`);
+}
+$('dailyBtn').addEventListener('click', () => { const d = dailyToday(); if (d.lvl < 0) return; dailyEnd(true); if (locOf(d.lvl) === LOCI) { levelIdx = d.lvl; renderMenu(); } else travel(d.lvl); });
+const dailyLine = () => `Daily: ${TWISTS.find(t => t.k === daily.twist).text}${daily.best ? ` · beat your ${daily.best}` : ''}${daily.streak > 1 ? ` · ${daily.streak} days in a row` : ''}`;
+// after a daily round: keep the best score of the day, pay the first win, count the days in a row
+function dailyResult(sc, won) {
+  if (!G.daily) return '';
+  const before = daily.best || 0; daily.best = Math.max(before, sc);
+  let line = before ? (sc > before ? `Daily best! +${sc - before}` : `Daily best today: ${before}`) : `Daily score: ${sc}`;
+  if (won && !daily.won) {
+    const y = new Date(); y.setDate(y.getDate() - 1);
+    daily.streak = daily.lastWin === `${y.getFullYear()}-${y.getMonth() + 1}-${y.getDate()}` ? (daily.streak || 0) + 1 : 1; daily.lastWin = daily.day; daily.won = true;
+    progress[season].coins = (progress[season].coins || 0) + DAILY_COINS;
+    line = `Daily won: +${DAILY_COINS} coins${daily.streak > 1 ? ` · ${daily.streak} days in a row` : ''}`;
+  }
+  saveDaily(); return line;
+}
+
+// one line that says why Hank won
+function whyLost(sc) {
+  if (G.raided >= 20) return `Hank took ${G.raided} leaves off your tarp. Guard it`;
+  if (RV.score - sc <= Math.max(15, RV.score * 0.15)) return `So close: ${RV.score - sc + 1} more leaves would have done it`;
+  if (G.eaten >= 20) return `Animals ate ${G.eaten} of your leaves. Chase them off`;
+  if (G.lost >= 30) return `${G.lost} leaves went in the water. Keep clear of the edge`;
+  if (LV.suck && G.src[2] < 25) return 'Suck up a full bag and shoot it home';
+  if (LV.horn && !G.hornsUsed && duelK() !== 'honk') return 'Honk next to a loaded Hank: he drops it all';
+  if (!G.stolen) return 'Steal from Hank: suck leaves off the red tarp';
+  return 'Fetch the big piles first, then tidy up';
+}
